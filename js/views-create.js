@@ -38,16 +38,11 @@
     const isVideo = t.kind === "video" || t.kind === "templates";
     const hasBefore = t.kind !== "video" && t.kind !== "templates" && t.before && t.after && t.before !== t.after;
     const poster = t.poster || t.after || t.before;
-    const dur = isVideo ? (t.sample && t.sample.duration) : 0;
-    const rating = Math.round((t.rating || 0) * 10) / 10;
     return '<article class="tcard ' + (isVideo ? "video" : "photo") + (hasBefore ? " has-ba" : "") + '" data-tool="' + esc(t.id) + '">' +
       '<a class="tcard-media" href="#/t/' + encodeURIComponent(t.id) + '" aria-label="' + esc(t.title) + '">' +
       AH.lazyImg(poster, t.title) +
       (isVideo && t.video ? '<video muted loop playsinline preload="none" data-hover-src="' + esc(t.video) + '"></video>' : "") +
       (hasBefore ? '<img class="tcard-before" src="' + esc(t.before) + '" alt="" loading="lazy">' : "") +
-      '<span class="tbadge ' + (isVideo ? "video" : "") + '">' + (isVideo ? icon("video", "sm") : icon("image", "sm")) + AH.KIND_SINGULAR[t.kind] + "</span>" +
-      (rating && t.ratingCount ? '<span class="tbadge right">' + icon("star", "sm") + rating.toFixed(1) + "</span>" : "") +
-      (isVideo ? '<span class="tcard-video-tag">' + icon("play", "sm") + (dur ? AH.fmtDur(dur) : "Video") + "</span>" : "") +
       (hasBefore ? '<span class="tcard-ba-tag tcard-before-tag" aria-hidden="true">Before</span>' +
         '<span class="tcard-ba-tag tcard-after-tag" aria-hidden="true">After</span>' +
         '<span class="tcard-split-line" aria-hidden="true"></span>' +
@@ -55,9 +50,7 @@
       "</a>" +
       '<div class="tcard-body">' +
       '<h3 class="tcard-title"><a href="#/t/' + encodeURIComponent(t.id) + '">' + esc(t.title) + "</a></h3>" +
-      '<p class="tcard-sum">' + esc(t.summary || "") + "</p>" +
-      '<div class="tcard-meta"><span class="tio">' + icon("sparkle", "sm") + (t.credits ? "<b>" + t.credits + " credit" + (t.credits > 1 ? "s" : "") + "</b>" : "<b>Free</b>") + " · " + esc(AH.ioLine(t)) + "</span>" +
-      '<span class="tcard-creator">' + esc(t.creator) + "</span></div>" +
+      '<div class="tcard-by">' + esc(t.creator) + "</div>" +
       "</div></article>";
   }
 
@@ -159,12 +152,14 @@
     tryPlayed = true;
   }
 
+  let tagsOpen = false;
   V.home = function (root) {
     const q = AH.query();
     const kind = ["models", "photo", "templates", "video"].includes(q.kind) ? q.kind : "all";
     const tag = q.tag || "";
     const sort = q.sort || "top";
     const search = q.q || "";
+    const tagsShown = !!tag || tagsOpen;
     const counts = kindCounts();
     const baseList = AH.toolsList.filter((t) => kind === "all" || t.kind === kind);
     const tags = tagsFor(baseList).filter(([c], i) => i < 12 || c === tag);
@@ -184,6 +179,30 @@
     const qs = (obj) => "#/" + AH.param(Object.assign({ kind, tag, q: search, sort }, obj));
     const tabLink = (k, label) => '<a href="' + qs({ kind: k === "all" ? "" : k, tag: "" }) + '" class="' + (kind === k ? "active" : "") + '">' + label + " <em>" + counts[k] + "</em></a>";
 
+    // The All tab shows two uniform grids: Photo (models + presets) above Video (templates + presets).
+    const isVideoTool = (t) => t.kind === "video" || t.kind === "templates";
+    const gridHTML = (items, attrs) => '<div class="grid-tools"' + (attrs || "") + ">" + items.map(cardHTML).join("") + "</div>";
+    const sectionLink = (k, label) => '<a href="' + qs({ kind: k }) + '">' + label + icon("arrowRight", "sm") + "</a>";
+    const sectionHTML = (key, title, items, links) =>
+      '<section class="tsection" data-section="' + key + '" data-count="' + items.length + '" aria-label="' + title + ' tools">' +
+      '<div class="tsection-head"><h2 class="tsection-title">' + title + ' <span class="tsection-count">' + items.length + "</span></h2>" +
+      '<div class="tsection-links">' + links + "</div></div>" +
+      gridHTML(items, ' data-grid="' + key + '"') +
+      "</section>";
+    let listHTML = "";
+    if (list.length) {
+      if (kind === "all") {
+        const photoList = list.filter((t) => !isVideoTool(t));
+        const videoList = list.filter(isVideoTool);
+        listHTML = '<div class="grid-sections" id="toolGrid">' +
+          (photoList.length ? sectionHTML("photo", "Photo", photoList, sectionLink("models", "View Photo Models") + sectionLink("photo", "View Photo Presets")) : "") +
+          (videoList.length ? sectionHTML("video", "Video", videoList, sectionLink("templates", "View Video Templates") + sectionLink("video", "View Video Presets")) : "") +
+          "</div>";
+      } else {
+        listHTML = gridHTML(list, ' id="toolGrid"');
+      }
+    }
+
     const browseHTML =
       '<section class="browse" aria-label="All tools">' +
       '<div class="browse-bar">' +
@@ -193,17 +212,21 @@
       '<form class="search" id="homeSearch" role="search">' + icon("search") +
       '<input type="search" name="q" placeholder="Search looks or creators" value="' + esc(search) + '" aria-label="Search tools">' +
       '<button class="btn sm" type="submit">Search</button></form>' +
-      '<div class="browse-sort"><span class="muted" style="font-size:12.5px">' + list.length + " tools</span>" +
+      '<div class="browse-sort">' +
+      '<button class="btn sm filters-btn' + (tag ? " on" : "") + '" type="button" id="homeFilters" aria-expanded="' + tagsShown + '" aria-controls="homeTags">' + icon("filter", "sm") + "<span>Filters</span>" +
+      (tag ? '<em class="filters-tag">' + esc(tag) + "</em>" : "") + "</button>" +
+      '<span class="muted" style="font-size:12.5px">' + list.length + " tools</span>" +
       '<select class="select" id="homeSort" aria-label="Sort tools">' +
       '<option value="top"' + (sort === "top" ? " selected" : "") + ">Highest rated</option>" +
       '<option value="used"' + (sort === "used" ? " selected" : "") + ">Most used</option>" +
       '<option value="az"' + (sort === "az" ? " selected" : "") + ">A to Z</option>" +
       "</select></div></div>" +
-      '<div class="tagrow">' +
+      '<div class="tagwrap' + (tagsShown ? " open" : "") + '" id="homeTagsWrap"><div class="tagwrap-in">' +
+      '<div class="tagrow" id="homeTags" role="group" aria-label="Filter by look">' +
       '<a class="chip chip-btn ' + (!tag ? "active" : "") + '" href="' + qs({ tag: "" }) + '">All looks</a>' +
       tags.map(([c, n]) => '<a class="chip chip-btn ' + (tag === c ? "active" : "") + '" href="' + qs({ tag: c }) + '">' + esc(c) + " <span style=\"opacity:.6\">" + n + "</span></a>").join("") +
-      "</div>" +
-      '<div class="grid-tools" id="toolGrid">' + (list.length ? list.map(cardHTML).join("") : "") + "</div>" +
+      "</div></div></div>" +
+      listHTML +
       (list.length ? "" : '<div class="empty"><h3>No tools match that search</h3><p>Try a different word, or clear the filters.</p><a class="btn" href="#/?sort=top">Clear filters</a></div>') +
       "</section>";
     // changing a filter redraws the list only, so the try-out keeps its place
@@ -213,6 +236,13 @@
 
     bindToolHover(root);
     AH.hydrateLazy(root);
+    const filtersBtn = root.querySelector("#homeFilters"), tagsWrap = root.querySelector("#homeTagsWrap");
+    if (filtersBtn && tagsWrap) filtersBtn.addEventListener("click", () => {
+      const open = !tagsWrap.classList.contains("open");
+      tagsWrap.classList.toggle("open", open);
+      tagsOpen = open;
+      filtersBtn.setAttribute("aria-expanded", String(open));
+    });
     const form = root.querySelector("#homeSearch");
     if (form) form.addEventListener("submit", (e) => {
       e.preventDefault();
