@@ -851,6 +851,7 @@
     const few = AH.tool("clip-five-shot-sunlit-architecture-montage"), dusk = AH.tool("model-twilight-purple");
     const ext = (n, u) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer" aria-label="' + n + ' (opens in a new tab)">' + n + "</a>";
     const trade = (h, chose, skipped) => '<div class="ncard"><h3>' + h + '</h3><dl class="tr"><dt>Chose</dt><dd>' + chose + "</dd><dt>Skipped</dt><dd>" + skipped + "</dd></dl></div>";
+    const why = (h, t) => '<div class="ncard"><h3>' + h + "</h3><p>" + t + "</p></div>";
     const metric = (h, t, goal) => "<li><h3>" + h + "</h3><p>" + t + "</p><small>Brief: " + goal + "</small></li>";
     const row = (h, demo, prod) => '<tr role="row"><th scope="row" role="rowheader">' + h + '</th><td role="cell">' + demo + '</td><td role="cell">' + prod + "</td></tr>";
     root.innerHTML =
@@ -860,12 +861,18 @@
       '<div class="ncta"><a class="btn primary" href="#/t/' + few.id + '">Open Five Shot</a><a class="btn" href="#/feed">Open the feed</a></div></div>' +
       '<figure><div class="nh-pic"><img src="' + dusk.after + '" alt="A house at dusk with its lights on"></div>' +
       '<figcaption>AutoHDR\'s code-to-house idea, now the loading state. <button class="linkish" type="button" id="replay">Play again</button></figcaption></figure></header>' +
-      '<p class="credit"><b>Chanwoo (Joshua) Kim</b><span>Product &amp; UX Designer who ships working prototypes</span><span class="clinks">' +
-      ext("joshuakim.studio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + "</span></p>" +
+      '<div class="credit"><div class="cid"><b>Chanwoo (Joshua) Kim</b><span class="ctitle">Product &amp; UX Designer &middot; M.S. HCI (CSULB)</span></div>' +
+      '<p class="cbio">Built and shipped in plain HTML, CSS, and JS. In production I design and build real operational workflows end to end, from order automation tools to user-facing web apps, not just static Figma frames.</p>' +
+      '<span class="clinks">' +
+      ext("joshuakim.studio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + ext("GitHub", "https://github.com/joshuakim-studio") + "</span></div>" +
 
-      '<section class="nsec" style="margin-top:34px"><h2>Leaderboard: a clear top three, room for new names</h2>' +
-      '<p>Ranks count Recreates, so reused work comes first. Four spotlight roles go to other creators, always including a newcomer. Every card leads with pictures, because clients choose by them.</p>' +
-      "</section>" +
+      '<section class="nsec"><h2>Why these decisions</h2>' +
+      '<div class="ncols two">' +
+      why("Hero try-out + 5 looks", "Cold Instagram traffic hits a working Before/After result in one tap, no account wall.") +
+      why("240svh scroll wipe stage", "Same kit photo (14-001, 0px shift verified) shows Original to Model to Preset as you scroll. Includes Skip to tools, rAF fallback, and 3 static stills for reduced motion.") +
+      why("Compact 8 + 8 Create grid", "Replaced an 83-tool wall with 4:3 locked thumbnails, collapsed Filters, and hover drag sliders on 27 verified Before/After pairs.") +
+      why("2-1-3 Leaderboard + 4 Spotlight roles", "Visual podium ranks by Recreates (DOM order stays 1-2-3 for keyboards), while Rising Newcomer, Newcomer Pick, Top Tool Creator, and Featured Tool Creator keep new names visible and let clients browse real work.") +
+      "</div></section>" +
 
       '<section class="nsec"><h2>Key trade-offs</h2>' +
       '<div class="demo-strip" role="img" aria-label="The five example photos in Five Shot with the time each one appears">' + few.sample.timeline.map(([i, from]) => '<div class="seg-d" style="background-image:url(' + few.sample.inputs[i].src + ')"><span>' + (i + 1) + "</span><em>" + AH.fmtCue(from, few.sample.duration) + "</em></div>").join("") + "</div>" +
@@ -875,13 +882,20 @@
       trade("Room for a face cam", "On a 390 x 844 phone, the space beside the title stays clear for creators on camera.", "A description there. The playing example covers it.") +
       "</div></section>" +
 
-      '<section class="nsec"><h2>Production metrics I would track</h2>' +
+      '<section class="nsec"><h2>Production metrics and next actions</h2>' +
       '<ul class="nmetrics">' +
-      metric("First-visit Try It conversion", "New visitors who run the example or add a photo.", "easy to start") +
-      metric("Five Shot completion", "People who start and fill all five slots, with drop-off by slot.", "clear inputs") +
-      metric("Recreate click-through", "Post views that lead to a tap on Recreate.", "feed leads to tools") +
-      metric("D7 return and first-post response", "Newcomers back on day 7, and first posts that get a like or rating.", "daily return") +
+      metric("First-visit Try It conversion", "New visitors who run the example or add a photo. If visitors bounce before switching looks, test 1-click preset autoplay vs. static comparison.", "easy to start") +
+      metric("Five Shot completion", "People who start and fill all five slots, with drop-off by slot. If drop-off spikes on slots 2 or 3, test shot-angle guidance and auto-reordering.", "clear inputs") +
+      metric("Recreate click-through", "Post views that lead to a tap on Recreate. If feed views rarely convert to Recreate, move the CTA above the fold on mobile post modals.", "feed leads to tools") +
+      metric("D7 return and first-post response", "Newcomers back on day 7, and first posts that get a like or rating inside 24h. If not, surface zero-response posts in Newcomer Pick.", "daily return") +
       "</ul></section>" +
+
+      '<section class="nsec"><h2>First 30 days at AutoHDR</h2>' +
+      '<div class="ncols">' +
+      why("Week 1", "Instrument the real funnel (ad click to first render, Five Shot drop-off by slot, Recreate rate).") +
+      why("Week 2", "Ship real mobile camera/upload UX and async render states (progress, retry, failure recovery).") +
+      why("Week 3-4", "Replace client-side demo scoring with server-side Recreates, anti-gaming checks, and creator booking inquiries.") +
+      "</div></section>" +
 
       '<section class="nsec"><h2>Demo and production</h2>' +
       '<table class="nbound" role="table"><thead role="rowgroup"><tr role="row"><td role="cell"></td><th scope="col" role="columnheader">This demo</th><th scope="col" role="columnheader">In production</th></tr></thead><tbody role="rowgroup">' +
