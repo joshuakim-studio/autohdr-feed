@@ -37,7 +37,7 @@
     const poster = t.poster || t.after || t.before;
     const dur = isVideo ? (t.sample && t.sample.duration) : 0;
     const rating = Math.round((t.rating || 0) * 10) / 10;
-    return '<article class="tcard ' + (isVideo ? "video" : "photo") + '" data-tool="' + esc(t.id) + '">' +
+    return '<article class="tcard ' + (isVideo ? "video" : "photo") + (hasBefore ? " has-ba" : "") + '" data-tool="' + esc(t.id) + '">' +
       '<a class="tcard-media" href="#/t/' + encodeURIComponent(t.id) + '" aria-label="' + esc(t.title) + '">' +
       AH.lazyImg(poster, t.title) +
       (isVideo && t.video ? '<video muted loop playsinline preload="none" data-hover-src="' + esc(t.video) + '"></video>' : "") +
