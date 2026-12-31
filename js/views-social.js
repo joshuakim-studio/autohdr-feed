@@ -861,7 +861,7 @@
       '<div class="ncta"><a class="btn primary" href="#/t/' + few.id + '">Open Five Shot</a><a class="btn" href="#/feed">Open the feed</a></div></div>' +
       '<figure><div class="nh-pic"><img src="' + dusk.after + '" alt="A house at dusk with its lights on"></div>' +
       '<figcaption>AutoHDR\'s code-to-house idea, now the loading state. <button class="linkish" type="button" id="replay">Play again</button></figcaption></figure></header>' +
-      '<div class="credit"><div class="cid"><b>Chanwoo (Joshua) Kim</b><span class="ctitle">Product &amp; UX Designer &middot; M.S. HCI (CSULB)</span></div>' +
+      '<div class="credit"><div class="cid"><b>Chanwoo (Joshua) Kim</b><span class="ctitle">Product &amp; UX Designer &middot; M.A. Human Experience Design &amp; Interactions (CSULB)</span></div>' +
       '<p class="cbio">Built and shipped in plain HTML, CSS, and JS. In production I design and build real operational workflows end to end, from order automation tools to user-facing web apps, not just static Figma frames.</p>' +
       '<span class="clinks">' +
       ext("joshuakim.studio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + ext("GitHub", "https://github.com/joshuakim-studio") + "</span></div>" +
