@@ -246,6 +246,13 @@
   AH.ratingCountOf = function (item) { return baseCount(item) + (state.ratings[item.id] ? 1 : 0); };
   AH.ratingText = function (item) { return AH.ratingCountOf(item) ? AH.ratingOf(item).toFixed(1) : "No ratings yet"; };
   AH.scoreOf = function (item) { return AH.likesOf(item) + AH.ratingOf(item) * 10; };
+  // Recreates: how often others tried your look. The starter kit has no recreate events, so
+  // this prototype derives a stable estimate from the sample feed metrics (likes / 5 +
+  // rating count) for demo display only. In production this would count Recreate taps per post.
+  AH.recreatesOf = function (item) {
+    if (!item) return 0;
+    return Math.round((Number(item.likes) || 0) / 5 + (Number(item.ratingCount) || 0));
+  };
 
   // windows relative to the demo clock
   AH.windows = (function () {
@@ -297,17 +304,19 @@
     for (const it of items) {
       if (!it.author) continue;
       let c = m.get(it.author);
-      if (!c) { c = { name: it.author, posts: 0, likes: 0, ratingSum: 0, rated: 0, points: 0, top: null }; m.set(it.author, c); }
+      if (!c) { c = { name: it.author, posts: 0, likes: 0, ratingSum: 0, rated: 0, points: 0, recreates: 0, top: null }; m.set(it.author, c); }
       c.posts += 1;
       c.likes += AH.likesOf(it);
       c.ratingSum += AH.ratingOf(it);
       if (AH.ratingCountOf(it)) c.rated += 1;
       c.points += AH.scoreOf(it);
+      c.recreates += AH.recreatesOf(it);
       if (!c.top || AH.scoreOf(it) > AH.scoreOf(c.top)) c.top = it;
     }
     const arr = Array.from(m.values());
     arr.forEach((c) => { c.avg = c.rated ? c.ratingSum / c.rated : 0; c.points = Math.round(c.points); });
-    arr.sort((a, b) => b.points - a.points);
+    // Ranked by Recreates first, so reuse beats vanity points.
+    arr.sort((a, b) => b.recreates - a.recreates || b.points - a.points);
     arr.forEach((c, i) => { c.rank = i + 1; });
     return arr;
   }
@@ -356,16 +365,28 @@
       const t = toolMap[it.toolId];
       if (!t) continue;
       let c = m.get(t.creator);
-      if (!c) { c = { name: t.creator, posts: 0, likes: 0, points: 0, tools: new Set(), top: null }; m.set(t.creator, c); }
+      if (!c) { c = { name: t.creator, posts: 0, likes: 0, ratingSum: 0, points: 0, recreates: 0, tools: new Set(), byTool: new Map(), top: null }; m.set(t.creator, c); }
       c.posts += 1;
       c.likes += AH.likesOf(it);
+      c.ratingSum += AH.ratingOf(it);
       c.points += AH.scoreOf(it);
+      c.recreates += AH.recreatesOf(it);
       c.tools.add(t.id);
+      c.byTool.set(t.id, (c.byTool.get(t.id) || 0) + AH.recreatesOf(it));
       if (!c.top || AH.scoreOf(it) > AH.scoreOf(c.top)) c.top = it;
     }
     const arr = Array.from(m.values());
-    arr.forEach((c) => { c.points = Math.round(c.points); c.toolCount = c.tools.size; });
-    arr.sort((a, b) => b.points - a.points);
+    arr.forEach((c) => {
+      c.points = Math.round(c.points);
+      c.toolCount = c.tools.size;
+      c.avg = c.posts ? c.ratingSum / c.posts : 0;
+      let bt = null, bv = -1;
+      c.byTool.forEach((v, k) => { if (v > bv) { bv = v; bt = k; } });
+      c.topToolId = bt;
+      c.topTool = bt ? toolMap[bt] : null;
+      delete c.byTool;
+    });
+    arr.sort((a, b) => b.recreates - a.recreates || b.points - a.points);
     arr.forEach((c, i) => { c.rank = i + 1; });
     return arr;
   };
