@@ -17,7 +17,7 @@
     '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
-    '<span class="flinks"><a href="#/">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaders</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
+    '<span class="flinks"><a href="#/">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
 
   function setActiveNav(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -38,6 +38,7 @@
     const seg = hash.slice(1).split("?")[0].split("/").filter(Boolean);
     const path = seg[0] || "";
     document.body.classList.toggle("is-tool", path === "t");
+    document.body.classList.toggle("is-home", !["t", "feed", "leaders", "notes", "publish", "u"].includes(path));
     document.body.classList.remove("is-post");
     AH.postOrder = null;
     let title = "AutoHDR · Create";
@@ -51,7 +52,7 @@
       V.feed(root);
       setActiveNav("feed");
     } else if (path === "leaders") {
-      title = "Leaders · AutoHDR";
+      title = "Leaderboard · AutoHDR";
       V.leaders(root);
       setActiveNav("leaders");
     } else if (path === "notes") {

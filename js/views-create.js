@@ -118,30 +118,56 @@
 
   function tryHTML() {
     return '<section class="hero" aria-label="Try a look">' +
-      '<div class="hero-copy"><h1>Make every listing look <em>unreal.</em></h1>' +
+      '<div class="hero-frame" id="heroFrame"></div>' +
+      '<div class="hero-in"><div class="hero-copy"><h1>Make every listing look <em>unreal.</em></h1>' +
       '<p class="lede">Photo and video tools made by working real estate photographers. Try any look with one tap, no account.</p></div>' +
-      '<div class="hero-try"><div class="hero-frame" id="heroFrame"></div>' +
-      '<div class="hero-looks" role="group" aria-label="Looks to try">' +
-      TRY.map((x, i) => '<button type="button" data-try="' + i + '" aria-pressed="' + (i === tryAt) + '"><img src="' + esc(x.t.after) + '" alt=""><span>' + x.label + "</span></button>").join("") + "</div></div>" +
-      '<div class="hero-cta"><button class="btn primary" type="button" id="tryPhoto">' + icon("upload", "sm") + 'Try your photo</button><a class="btn" id="tryTool" href="#/">See this tool</a>' +
-      '<input type="file" id="tryFile" accept="image/*" hidden></div></section>';
+      '<div class="hero-tray"><div class="hero-looks" role="group" aria-label="Looks to try">' +
+      TRY.map((x, i) => '<button type="button" data-try="' + i + '" aria-pressed="' + (i === tryAt) + '"><img src="' + esc(x.t.after) + '" alt=""><span>' + x.label + "</span></button>").join("") + "</div>" +
+      '<a class="hero-tool" id="tryTool" href="#/"></a></div>' +
+      '<div class="hero-cta"><button class="btn primary" type="button" id="tryPhoto">' + icon("upload", "sm") + 'Try your photo</button><a class="btn" href="#/?sort=top" data-tools>Browse tools</a>' +
+      '<input type="file" id="tryFile" accept="image/*" hidden></div></div></section>';
   }
   function bindTry(hero) {
-    const frame = hero.querySelector("#heroFrame"), file = hero.querySelector("#tryFile");
+    const frame = hero.querySelector("#heroFrame"), file = hero.querySelector("#tryFile"), link = hero.querySelector("#tryTool");
+    let cmp = null, busy = 0, goal = 50, at = 50, raf = 0;
     const show = async (i, play) => {
-      const t = TRY[i].t;
+      const t = TRY[i].t, mine = ++busy;
       tryAt = i;
       hero.querySelectorAll("[data-try]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.try) === i));
-      hero.querySelector("#tryTool").href = "#/t/" + encodeURIComponent(t.id);
+      link.href = "#/t/" + encodeURIComponent(t.id);
+      link.innerHTML = "<span><b>" + esc(t.title) + "</b> by " + esc(t.creator) + "</span>" + icon("arrowRight", "sm");
       frame.innerHTML = AH.compareHTML({ before: t.before, after: t.after, alt: t.title + " result", beforeAlt: "The original photo", eager: true, pos: play && !AH.still() ? 100 : 50 });
-      const cmp = AH.initCompare(frame);
-      if (!play || AH.still()) return;
-      const fx = AH.bits(cmp.el, { from: t.before });
-      await fx.ready;
-      cmp.set(0);
-      await fx.settle(t.after);
-      if (frame.contains(cmp.el)) cmp.animateTo(0, 50, 900);
+      cmp = AH.initCompare(frame);
+      if (play && !AH.still()) {
+        const fx = AH.bits(cmp.el, { from: t.before });
+        await fx.ready;
+        cmp.set(0);
+        await fx.settle(t.after);
+        if (mine !== busy || !frame.contains(cmp.el)) return;
+        cmp.animateTo(0, 50, 900);
+        await new Promise((ok) => setTimeout(ok, 950));
+      }
+      if (mine === busy) busy = 0;
     };
+    // with a mouse, the line between before and after follows the pointer across the photo
+    const glide = () => {
+      raf = 0;
+      if (busy || !hero.isConnected) return;
+      at += (goal - at) * 0.16;
+      cmp.set(at);
+      if (Math.abs(goal - at) > 0.1) raf = requestAnimationFrame(glide);
+    };
+    const follow = (to) => {
+      if (busy || !cmp) return;
+      goal = to;
+      if (!raf) { at = parseFloat(cmp.el.style.getPropertyValue("--pos")); raf = requestAnimationFrame(glide); }
+    };
+    hero.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || e.buttons || e.target.closest(".hero-in > *")) return;
+      const r = frame.getBoundingClientRect();
+      follow(((e.clientX - r.left) / r.width) * 100);
+    });
+    hero.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") follow(50); });
     // the visitor's photo goes straight to the tool on screen, which renders it on arrival
     const send = (files) => { if (!files.length) return; AH.handoff = { toolId: TRY[tryAt].t.id, file: files[0] }; location.hash = "#/t/" + encodeURIComponent(TRY[tryAt].t.id); };
     hero.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.try), true)));
@@ -227,7 +253,7 @@
     }
 
     const browseHTML =
-      '<section class="browse" aria-label="All tools">' +
+      '<section class="browse" aria-label="All tools" tabindex="-1">' +
       '<div class="browse-bar">' +
       '<div class="seg" role="tablist" aria-label="Tool categories">' +
       tabLink("all", "All") + tabLink("models", "Photo Models") + tabLink("photo", "Photo Presets") + tabLink("templates", "Video Templates") + tabLink("video", "Video Presets") +
@@ -255,7 +281,17 @@
     // changing a filter redraws the list only, so the try-out keeps its place
     const old = root.querySelector(".browse");
     if (old) old.outerHTML = browseHTML;
-    else { root.innerHTML = tryHTML() + browseHTML; bindTry(root.querySelector(".hero")); }
+    else {
+      root.innerHTML = tryHTML() + AH.sceneHTML() + browseHTML;
+      bindTry(root.querySelector(".hero"));
+      AH.initScene(root.querySelector(".scene"));
+      root.querySelectorAll("[data-tools]").forEach((a) => a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const list = root.querySelector(".browse");
+        list.scrollIntoView();
+        list.focus({ preventScroll: true });
+      }));
+    }
 
     bindToolHover(root);
     AH.hydrateLazy(root);

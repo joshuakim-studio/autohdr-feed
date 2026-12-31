@@ -478,11 +478,11 @@
     const tabHref = (r) => "#/leaders" + (r === "week" ? "" : "?range=" + r);
     const hof = new Set(AH.leaderboard("all").slice(0, 3).map((c) => c.name));
 
-    // Weekly Spotlight: six roles, six different creators.
+    // The top three by Recreates lead the page, then four spotlight roles. Seven places, seven different creators.
     const used = new Set();
     const take = (arr) => { const c = arr.find((x) => !used.has(x.name)) || null; if (c) used.add(c.name); return c; };
-    const most = take(table);
-    const runner = take(table);
+    const top3 = table.slice(0, 3);
+    top3.forEach((c) => used.add(c.name));
     let newcomer = take(table.filter((c) => AH.isNewcomer(c.name)));
     if (!newcomer) {
       // No newcomer posted in this range yet, so fall back to the newest newcomer post on the board.
@@ -500,7 +500,8 @@
 
     // Real works by a creator: posts they made, or results built with their tools.
     // In-range works come first, then all time, most recreated first. Never repeats an image.
-    function sampleList(name) {
+    // With `shown`, pictures already used by another card on the page go last.
+    function sampleList(name, shown) {
       const pool = AH.feedAll().filter((it) => {
         if (it.author === name) return true;
         const t = it.toolId ? AH.tool(it.toolId) : null;
@@ -517,18 +518,46 @@
         seen.add(th.src);
         const t = it.toolId ? AH.tool(it.toolId) : null;
         list.push({ id: it.id, src: th.src, title: it.title || (t ? t.title : "Work") });
-        if (list.length === 2) break;
+        if (list.length === 2 && !shown) break;
       }
-      return list;
+      if (!shown) return list;
+      const two = list.filter((x) => !shown.has(x.src)).concat(list.filter((x) => shown.has(x.src))).slice(0, 2);
+      two.forEach((x) => shown.add(x.src));
+      return two;
     }
 
     function sampleInner(list, name) {
       return list.map((s) => '<a href="#/post/' + encodeURIComponent(s.id) + '" aria-label="Open ' + esc(s.title) + ' by ' + esc(name) + '"><img src="' + esc(s.src) + '" alt="" loading="lazy" decoding="async"></a>').join("");
     }
 
+    const onPage = new Set();
+    function topCard(c, i) {
+      const smp = sampleList(c.name, onPage), tags = specTags(c.name, range, false), lead = i === 0, name = encodeURIComponent(c.name);
+      return '<article class="top3-card' + (lead ? " first" : "") + '" data-rank="' + c.rank + '">' +
+        (lead && smp[0] ? '<a class="top3-bg" href="#/post/' + encodeURIComponent(smp[0].id) + '" data-open-bg aria-label="Open ' + esc(smp[0].title) + " by " + esc(c.name) + '"><img src="' + esc(smp[0].src) + '" alt=""></a>' : "") +
+        '<div class="top3-in"><div class="top3-rank"><b>' + c.rank + "</b></div>" +
+        '<div class="top3-who"><a href="#/u/' + name + '">' + AH.avatarHTML(c.name) + "<b>" + esc(c.name) + "</b></a>" +
+        (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") + "</div>" +
+        '<div class="lspot-metric">' + "<b>" + c.recreates.toLocaleString("en-US") + "</b>" + "<span>recreates</span></div>" +
+        '<div class="lspot-sub">' + AH.fmtNum(c.likes) + " likes · " + avgShort(c) + "</div>" +
+        '<a class="lspot-cta" href="#/u/' + name + '" aria-label="View profile: ' + esc(c.name) + '">View profile ' + icon("chevronRight", "sm") + "</a></div>" +
+        (lead ? (smp[1] ? '<span class="lsamples one">' + sampleInner(smp.slice(1), c.name) + "</span>" : "")
+          : smp.length ? '<span class="lsamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" : "") +
+        "</article>";
+    }
+
+    // Where the visitor stands, and the next person to pass
+    function youHTML() {
+      const at = table.findIndex((c) => c.name === "You"), me = table[at], next = table[at - 1];
+      const line = !me ? "<b>You are not on the board yet</b><span>One post puts you in with " + table.length + " creators.</span>"
+        : !next ? "<b>You lead the board</b><span>" + me.recreates.toLocaleString("en-US") + " recreates so far.</span>"
+        : "<b>You are number " + me.rank + " of " + table.length + "</b><span>" + (next.recreates - me.recreates + 1).toLocaleString("en-US") + " more recreates to pass " + esc(next.name) + ".</span>";
+      return '<div class="you-row">' + AH.avatarHTML("You") + '<div class="you-t">' + line + '</div><span class="spec-pill">Demo data</span>' +
+        (me && next ? '<div class="you-bar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0.03, me.recreates / (next.recreates + 1)).toFixed(3) + ')"></i></div>' : "") +
+        '<a class="btn sm" href="#/publish">' + icon("plus", "sm") + (me ? "Post again" : "Publish a post") + "</a></div>";
+    }
+
     const spots = [
-      { role: "Most Recreated", cls: "gold", ico: "crown", c: most, isTool: false },
-      { role: "Runner-up", cls: "ember", ico: "flame", c: runner, isTool: false },
       { role: "Rising Newcomer", cls: "mint", ico: "sparkle", c: newcomer, isTool: false },
       { role: "Newcomer Pick", cls: "violet", ico: "star", c: newcomer2, isTool: false },
       { role: "Top Tool Creator", cls: "blue", ico: "wand", c: toolTop, isTool: true },
@@ -546,7 +575,7 @@
       const sub = isTool
         ? c.posts + " uses · " + AH.fmtNum(c.likes) + " likes · " + avgShort(c)
         : AH.fmtNum(c.likes) + " likes · " + avgShort(c);
-      const smp = sampleList(c.name);
+      const smp = sampleList(c.name, onPage);
       const builder = s.isTool && toolNames.has(c.name);
       const tags = specTags(c.name, range, builder);
       return '<article class="lspot-card">' +
@@ -557,7 +586,7 @@
         '<div class="lspot-main">' +
         '<a class="lspot-who" href="' + whoHref + '">' + AH.avatarHTML(c.name) + "<b>" + esc(c.name) + "</b></a>" +
         (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") +
-        '<div class="lspot-metric"><b>' + c.recreates.toLocaleString("en-US") + "</b><span>recreates</span></div>" +
+        '<div class="lspot-metric">' + "<b>" + c.recreates.toLocaleString("en-US") + "</b>" + "<span>recreates</span></div>" +
         '<div class="lspot-sub">' + sub + "</div>" +
         "</div>" +
         (smp.length ? '<span class="lsamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" : "") +
@@ -569,7 +598,7 @@
         (hof.has(c.name) ? '<span class="cpill hof">' + icon("crown", "sm") + "Hall of Fame</span>" : "");
       const smp = sampleList(c.name);
       const tags = specTags(c.name, range, false);
-      return '<div class="crow">' +
+      return '<div class="crow' + (c.name === "You" ? " me" : "") + '">' +
         '<span class="crk">' + c.rank + "</span>" +
         '<a class="cwho" href="#/u/' + encodeURIComponent(c.name) + '">' + AH.avatarHTML(c.name) + '<span class="cwho-t"><span class="cname"><span class="cn">' + esc(c.name) + "</span>" + (pills ? '<span class="cpills">' + pills + "</span>" : "") + "</span>" +
         (tags.length ? '<span class="cspec">' + esc(tags.join(" · ")) + "</span>" : "") + "</span></a>" +
@@ -588,7 +617,7 @@
     const toolTitle = (it) => (AH.tool(it.toolId) ? AH.tool(it.toolId).title : it.title);
 
     root.innerHTML =
-      '<div class="lead-head"><div><h1 class="display">Leaders</h1>' +
+      '<div class="lead-head"><div><h1 class="display">Leaderboard</h1>' +
       '<p class="lede">Discover real estate photographers and tool creators through real work. Weekly spotlight rotates every Sunday at 11:59 PM PT.</p></div>' +
       '<div class="lead-cd"><b>Awards lock in</b>' + AH.cdHTML("week") + "</div></div>" +
 
@@ -599,7 +628,10 @@
       ["week", "month", "all"].map((r) => '<a href="' + tabHref(r) + '" class="' + (range === r ? "active" : "") + '"' + (range === r ? ' aria-current="true"' : "") + ">" + { week: "This week", month: "This month", all: "All time" }[r] + "</a>").join("") +
       "</div></div>" +
 
-      '<div class="sec-head lspot-head"><h2>Weekly Spotlight</h2><span class="muted">6 roles, 6 different creators · ' + label + "</span></div>" +
+      (top3.length ? '<h2 class="sr">Top three, ' + label.toLowerCase() + '</h2><div class="top3">' + top3.map(topCard).join("") + "</div>" : "") +
+      youHTML() +
+
+      '<div class="sec-head lspot-head"><h2>Weekly Spotlight</h2><span class="muted">Four roles, four more creators</span></div>' +
       '<div class="lspot-grid">' + spots.map(spotCard).join("") + "</div>" +
 
       '<div class="sec-head ct-head"><h2>Creators</h2><span class="muted">' + label + " · " + table.length + " creators competing</span></div>" +
@@ -831,11 +863,8 @@
       '<p class="credit"><b>Chanwoo (Joshua) Kim</b><span>Product &amp; UX Designer who ships working prototypes</span><span class="clinks">' +
       ext("joshuakim.studio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + "</span></p>" +
 
-      '<section class="nsec" style="margin-top:34px"><h2>Leaders: six spotlight roles, with the work shown</h2>' +
-      '<p>The tall three-step podium is gone. It handed the top of the fold to the same repeat winners, so the Weekly Spotlight now gives six equal cards to six different creators: Most Recreated, Runner-up, Rising Newcomer, Newcomer Pick, Top Tool Creator and Featured Tool Creator. A newcomer always gets a front-row slot, which keeps the weekly race fresh.</p>' +
-      '<p>Every spotlight card and every row in the creators table shows up to two real sample works, so a visitor sees what each creator makes before opening a profile. Samples are the creator\'s most recreated posts in the selected range first, then all time when a creator has only one work in range. A creator with just one work in the whole feed gets one full-width sample instead of a repeated image.</p>' +
-      '<p>The page is also built for clients looking for a photographer: each creator gets a short specialty label derived only from the categories of their real posts and tools (for example Twilight, Interiors or Video tours), a View profile link goes straight to their gallery, and the profile page keeps the header compact with a Request a shoot (demo) button that opens a prototype note and sends nothing.</p>' +
-      '<p>Ranking by Recreates (how often others try your look) ties creator motivation to actual reuse and the concept rewards (featured placement and platform credits) rather than vanity points, while last week\'s #1 moving to the Hall of Fame keeps spots rotating. Recreates in this prototype are estimated from the kit\'s sample likes and rating counts (likes / 5 + rating count); production would count Recreate taps per post.</p>' +
+      '<section class="nsec" style="margin-top:34px"><h2>Leaderboard: a clear top three, room for new names</h2>' +
+      '<p>Ranks count Recreates, so reused work comes first. Four spotlight roles go to other creators, always including a newcomer. Every card leads with pictures, because clients choose by them.</p>' +
       "</section>" +
 
       '<section class="nsec"><h2>Key trade-offs</h2>' +
@@ -860,7 +889,7 @@
       row("Uploads", "Stay in this browser, unmoderated", "Moderated before they go public") +
       row("Leaderboard", "Scored in the browser", "Server-side scores, rate limits and fake-vote checks") +
       "</tbody></table>" +
-      '<p class="nfine">Sample data: three newcomer names, some ratings, feed dates. Plain HTML, CSS and JavaScript, no build step.</p></section>' +
+      '<p class="nfine">Sample data: three newcomer names, some ratings, feed dates. Recreates are estimated from sample likes and ratings. Plain HTML, CSS and JavaScript.</p></section>' +
       "</div>";
     const pic = root.querySelector(".nh-pic");
     const play = () => AH.bits(pic, { from: dusk.before }).settle(dusk.after);
