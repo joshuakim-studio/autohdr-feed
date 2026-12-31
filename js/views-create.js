@@ -43,7 +43,7 @@
       (isVideo && t.video ? '<video muted loop playsinline preload="none" data-hover-src="' + esc(t.video) + '"></video>' : "") +
       (hasBefore ? '<img class="tcard-before" src="' + esc(t.before) + '" alt="" loading="lazy"><span class="tcard-before-tag">Before</span>' : "") +
       '<span class="tbadge ' + (isVideo ? "video" : "") + '">' + (isVideo ? icon("video", "sm") : icon("image", "sm")) + AH.KIND_SINGULAR[t.kind] + "</span>" +
-      (rating ? '<span class="tbadge right">' + icon("star", "sm") + rating.toFixed(1) + "</span>" : "") +
+      (rating && t.ratingCount ? '<span class="tbadge right">' + icon("star", "sm") + rating.toFixed(1) + "</span>" : "") +
       (isVideo ? '<span class="tcard-video-tag">' + icon("play", "sm") + (dur ? AH.fmtDur(dur) : "Video") + "</span>" : "") +
       "</a>" +
       '<div class="tcard-body">' +
@@ -72,6 +72,49 @@
   }
 
   // ---------------------------------------------------------------- HOME
+  // The five jobs the home try-out shows. Each uses that tool's own before and after from the kit.
+  const TRY = [
+    ["model-twilight-purple", "Twilight"], ["model-kasl", "Brighten"], ["model-autoremove", "Remove"],
+    ["model-re-paint", "Repaint"], ["model-grass", "Lawn"],
+  ].map(([id, label]) => ({ t: AH.tool(id), label })).filter((x) => x.t);
+  let tryAt = 0, tryPlayed = false;
+
+  function tryHTML() {
+    return '<section class="hero" aria-label="Try a look">' +
+      '<div class="hero-copy"><h1>Make every listing look <em>unreal.</em></h1>' +
+      '<p class="lede">Photo and video tools made by working real estate photographers. Try any look with one tap, no account.</p></div>' +
+      '<div class="hero-try"><div class="hero-frame" id="heroFrame"></div>' +
+      '<div class="hero-looks" role="group" aria-label="Looks to try">' +
+      TRY.map((x, i) => '<button type="button" data-try="' + i + '" aria-pressed="' + (i === tryAt) + '"><img src="' + esc(x.t.after) + '" alt=""><span>' + x.label + "</span></button>").join("") + "</div></div>" +
+      '<div class="hero-cta"><button class="btn primary" type="button" id="tryPhoto">' + icon("upload", "sm") + 'Try your photo</button><a class="btn" id="tryTool" href="#/">See this tool</a>' +
+      '<input type="file" id="tryFile" accept="image/*" hidden></div></section>';
+  }
+  function bindTry(hero) {
+    const frame = hero.querySelector("#heroFrame"), file = hero.querySelector("#tryFile");
+    const show = async (i, play) => {
+      const t = TRY[i].t;
+      tryAt = i;
+      hero.querySelectorAll("[data-try]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.try) === i));
+      hero.querySelector("#tryTool").href = "#/t/" + encodeURIComponent(t.id);
+      frame.innerHTML = AH.compareHTML({ before: t.before, after: t.after, alt: t.title + " result", beforeAlt: "The original photo", eager: true, pos: play && !AH.still() ? 100 : 50 });
+      const cmp = AH.initCompare(frame);
+      if (!play || AH.still()) return;
+      const fx = AH.bits(cmp.el, { from: t.before });
+      await fx.ready;
+      cmp.set(0);
+      await fx.settle(t.after);
+      if (frame.contains(cmp.el)) cmp.animateTo(0, 50, 900);
+    };
+    // the visitor's photo goes straight to the tool on screen, which renders it on arrival
+    const send = (files) => { if (!files.length) return; AH.handoff = { toolId: TRY[tryAt].t.id, file: files[0] }; location.hash = "#/t/" + encodeURIComponent(TRY[tryAt].t.id); };
+    hero.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.try), true)));
+    hero.querySelector("#tryPhoto").addEventListener("click", () => file.click());
+    file.addEventListener("change", () => send(Array.from(file.files)));
+    AH.dropZone(frame, send);
+    show(tryAt, !tryPlayed);
+    tryPlayed = true;
+  }
+
   V.home = function (root) {
     const q = AH.query();
     const kind = ["models", "photo", "templates", "video"].includes(q.kind) ? q.kind : "all";
@@ -80,7 +123,7 @@
     const search = q.q || "";
     const counts = kindCounts();
     const baseList = AH.toolsList.filter((t) => kind === "all" || t.kind === kind);
-    const tags = tagsFor(baseList).slice(0, 12);
+    const tags = tagsFor(baseList).filter(([c], i) => i < 12 || c === tag);
 
     let list = baseList.filter((t) => {
       if (tag && !(t.categories || []).includes(tag)) return false;
@@ -97,28 +140,15 @@
     const qs = (obj) => "#/" + AH.param(Object.assign({ kind, tag, q: search, sort }, obj));
     const tabLink = (k, label) => '<a href="' + qs({ kind: k === "all" ? "" : k, tag: "" }) + '" class="' + (kind === k ? "active" : "") + '">' + label + " <em>" + counts[k] + "</em></a>";
 
-    root.innerHTML =
-      '<section class="hero">' +
-      '<video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="brand/hero.jpg"><source src="brand/hero.mp4" type="video/mp4"></video>' +
-      '<div class="hero-in">' +
-      '<span class="eyebrow">Tools from the world\'s best photographers</span>' +
-      "<h1>Make every listing look <em>unreal.</em></h1>" +
-      '<p class="lede">Photo models, presets and video tools built by photographers you already follow. Try any look with one click, or upload your own photo.</p>' +
-      '<form class="search" id="homeSearch" role="search">' + icon("search") +
-      '<input type="search" name="q" placeholder="Search looks, tools or creators" value="' + esc(search) + '" aria-label="Search tools">' +
-      '<button class="btn primary sm" type="submit">Browse</button></form>' +
-      '<div class="hero-quick">' +
-      '<a class="chip chip-btn" href="#/t/clip-five-shot-sunlit-architecture-montage">' + icon("video", "sm") + " Five Shot Montage</a>" +
-      '<a class="chip chip-btn" href="#/t/preset-pink-silk">' + icon("moon", "sm") + " Twilight in one tap</a>" +
-      '<a class="chip chip-btn" href="#/t/model-true">' + icon("wand", "sm") + " True HDR model</a>" +
-      '<a class="chip chip-btn" href="#/feed">' + icon("feed", "sm") + " Open the Live Feed</a>" +
-      "</div></div></section>" +
-
-      '<section class="browse">' +
+    const browseHTML =
+      '<section class="browse" aria-label="All tools">' +
       '<div class="browse-bar">' +
       '<div class="seg" role="tablist" aria-label="Tool categories">' +
       tabLink("all", "All") + tabLink("models", "Photo Models") + tabLink("photo", "Photo Presets") + tabLink("templates", "Video Templates") + tabLink("video", "Video Presets") +
       "</div>" +
+      '<form class="search" id="homeSearch" role="search">' + icon("search") +
+      '<input type="search" name="q" placeholder="Search looks or creators" value="' + esc(search) + '" aria-label="Search tools">' +
+      '<button class="btn sm" type="submit">Search</button></form>' +
       '<div class="browse-sort"><span class="muted" style="font-size:12.5px">' + list.length + " tools</span>" +
       '<select class="select" id="homeSort" aria-label="Sort tools">' +
       '<option value="top"' + (sort === "top" ? " selected" : "") + ">Highest rated</option>" +
@@ -130,8 +160,12 @@
       tags.map(([c, n]) => '<a class="chip chip-btn ' + (tag === c ? "active" : "") + '" href="' + qs({ tag: c }) + '">' + esc(c) + " <span style=\"opacity:.6\">" + n + "</span></a>").join("") +
       "</div>" +
       '<div class="grid-tools" id="toolGrid">' + (list.length ? list.map(cardHTML).join("") : "") + "</div>" +
-      (list.length ? "" : '<div class="empty"><h3>No tools match that search</h3><p>Try a different word, or clear the filters.</p><a class="btn" href="#/">Clear filters</a></div>') +
+      (list.length ? "" : '<div class="empty"><h3>No tools match that search</h3><p>Try a different word, or clear the filters.</p><a class="btn" href="#/?sort=top">Clear filters</a></div>') +
       "</section>";
+    // changing a filter redraws the list only, so the try-out keeps its place
+    const old = root.querySelector(".browse");
+    if (old) old.outerHTML = browseHTML;
+    else { root.innerHTML = tryHTML() + browseHTML; bindTry(root.querySelector(".hero")); }
 
     bindToolHover(root);
     AH.hydrateLazy(root);
@@ -148,496 +182,368 @@
   // ---------------------------------------------------------------- TOOL
   function slotFromPort(p, i, sampleInputs, timeline) {
     const si = sampleInputs[i] || {};
-    let tr = null;
-    if (timeline) {
-      tr = timeline.filter((s) => s[0] === i).map((s) => [s[1], s[2]]);
-    } else if (si.tr) tr = si.tr;
+    const tr = timeline ? timeline.filter((s) => s[0] === i).map((s) => [s[1], s[2]]) : si.tr;
     return {
-      label: p.label || "Photo",
-      kind: p.kind || "photo",
-      instruction: p.instruction || "",
-      example: p.example || si.src || "",
-      alt: si.alt && si.alt.toLowerCase() !== String(p.label || "").toLowerCase() ? si.alt : "",
-      tr: tr && tr.length ? tr : null,
-      user: null, userName: null, exampleBackup: p.example || si.src || "",
+      label: p.label || "Photo", kind: p.kind || "photo",
+      hint: p.hint || p.instruction || "", instruction: p.instruction || "",
+      example: si.src || p.example || "", tr: tr && tr.length ? tr : null, user: null,
     };
   }
 
   function buildSlots(tool, post) {
-    const kind = tool.kind;
-    const postM = post && post.media && post.kind !== "shoot" ? post.media : null;
-    if (kind === "models" || kind === "photo") {
+    const m = post && post.media ? post.media : null;
+    const one = (label, instruction, example) => [{ label, kind: "photo", hint: instruction, instruction, example, tr: null, user: null }];
+    if (tool.kind === "models" || tool.kind === "photo") {
       const req = (tool.requirements && tool.requirements[0]) || (tool.ports && tool.ports[0] && tool.ports[0].instruction) || "A sharp, well lit photo of the space.";
-      const label = tool.kind === "models" ? "Your photo" : "Original photo";
-      let ex = tool.before || tool.after || tool.poster;
-      if (postM && postM.inputs && postM.inputs[0]) ex = postM.inputs[0].src;
-      return [{ label, kind: "photo", instruction: req, example: ex, alt: "", tr: null, user: null, userName: null }];
+      return one("Your photo", req, (m && m.inputs && m.inputs[0] && m.inputs[0].src) || tool.before || tool.after || tool.poster);
     }
     if (tool.ports && tool.ports.length) {
-      const sampleInputs = (postM && postM.inputs && postM.inputs.length ? postM.inputs : (tool.sample && tool.sample.inputs) || []);
-      const timeline = (postM && postM.tl) || (tool.sample && tool.sample.timeline) || null;
-      let slots = tool.ports.map((p, i) => slotFromPort(p, i, sampleInputs, timeline));
-      // if the post has more inputs than ports, add generic slots
-      if (postM && postM.inputs && postM.inputs.length > slots.length) {
-        for (let i = slots.length; i < postM.inputs.length; i++) {
-          slots.push({ label: "Photo " + (i + 1), kind: "photo", instruction: "", example: postM.inputs[i].src, alt: postM.inputs[i].alt || "", tr: timeline ? timeline.filter((s) => s[0] === i).map((s) => [s[1], s[2]]) : null, user: null, userName: null });
-        }
-      }
-      return slots;
+      const inputs = m && m.inputs && m.inputs.length ? m.inputs : (tool.sample && tool.sample.inputs) || [];
+      const timeline = m ? m.tl || null : (tool.sample && tool.sample.timeline) || null;
+      const ports = tool.ports.concat(m ? inputs.slice(tool.ports.length).map((x, i) => ({ label: "Photo " + (tool.ports.length + i + 1) })) : []);
+      return ports.map((p, i) => slotFromPort(p, i, inputs, timeline));
     }
-    // single input video tool (no ports) or fallback
-    const ex = (postM && postM.inputs && postM.inputs[0] && postM.inputs[0].src) || tool.poster || tool.before || tool.after || "";
-    return [{ label: "Your photo", kind: "photo", instruction: (tool.requirements && tool.requirements[0]) || "Choose a property photo that matches the example.", example: ex, alt: "", tr: null, user: null, userName: null }];
+    return one("Your photo", (tool.requirements && tool.requirements[0]) || "A property photo like the example.",
+      (m && m.inputs && m.inputs[0] && m.inputs[0].src) || tool.poster || tool.before || tool.after || "");
   }
 
-  function normTxt(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
-
-  function stageInner(tool, state) {
-    const variant = state.variants && state.variants[state.variantIndex] ? state.variants[state.variantIndex] : null;
-    const kind = tool.kind;
-    if (kind === "models" || kind === "photo") {
-      const before = (variant && variant.before) || state.before || tool.before;
-      const after = (variant && variant.after) || state.after || tool.after || tool.poster;
-      const alt = (variant && variant.title) || tool.title;
-      const hasBefore = before && before !== after;
-      return AH.compareHTML({ before: hasBefore ? before : null, after, alt, eager: true, pos: hasBefore ? 50 : null });
-    }
-    const m = state.stageMedia;
-    let html = AH.playerHTML({ src: m.src, poster: m.poster, timeline: m.timeline, inputs: m.inputs, duration: m.duration });
-    if (m.timeline && m.timeline.length) {
-      const label = '<div class="filmstrip-label"><b>Where each photo lands in the video</b><span>' + m.timeline.length + " cuts · " + AH.fmtSec(m.duration || 0) + "</span></div>";
-      html = html.replace('<div class="filmstrip"', label + '<div class="filmstrip"');
-    }
-    return html;
+  // The example the stage plays before anyone uploads: the shared post's video, or the creator's.
+  function exampleMedia(tool, post) {
+    if (post) return AH.mediaOf(post);
+    const s = tool.sample || {}, tl = s.timeline || null;
+    return { src: tool.video, poster: tool.poster, timeline: tl, inputs: s.inputs || [], duration: s.duration || (tl && tl.length ? tl[tl.length - 1][2] : 0), outs: tool.outs || null };
   }
 
-  function stageMediaFor(tool, post, usePost) {
-    if (usePost && post && post.kind === "video") {
-      const m = AH.mediaOf(post);
-      return { src: m.src, poster: m.poster, timeline: m.timeline, inputs: m.inputs, duration: m.duration, outs: m.outs };
-    }
-    const s = tool.sample || {};
-    const inputs = (tool.ports || []).length && s.inputs && s.inputs.length ? s.inputs : (s.inputs || []);
-    const tl = s.timeline || null;
-    let dur = s.duration || (tl && tl.length ? tl[tl.length - 1][2] : 0);
-    return {
-      src: tool.video, poster: tool.poster, timeline: tl,
-      inputs: inputs.map((i) => ({ src: i.src, alt: i.alt, tr: i.tr })),
-      duration: dur, outs: tool.outs || null,
-    };
-  }
+  const NOUN = { photo: "photo", video: "clip", audio: "track" };
+  const ACCEPT = { photo: "image/*", video: "video/*", audio: "audio/*" };
+  // Uploads and results per tool for this visit, so Back from Publish does not lose them.
+  const sessions = {};
 
   V.tool = function (root, params) {
     const tool = AH.tool(params.id);
     if (!tool) {
-      root.innerHTML = '<div class="empty"><h3>Tool not found</h3><p>This link may have moved.</p><a class="btn" href="#/">Browse all tools</a></div>';
+      root.innerHTML = '<div class="empty"><h1>Tool not found</h1><p>This link may have moved.</p><a class="btn" href="#/">Browse all tools</a></div>';
       return;
     }
     const q = AH.query();
-    const post = q.recreate ? AH.feedItem(q.recreate) : null;
+    const found = q.recreate ? AH.feedItem(q.recreate) || AH.assetItem(q.recreate) : null;
+    const post = found && found.kind !== "shoot" && found.toolId === tool.id ? found : null;
     const isVideo = tool.kind === "video" || tool.kind === "templates";
     const isTemplate = tool.inputMode === "shoot";
-    const slots = isTemplate ? [] : buildSlots(tool, post);
-    const sampleInputs = (tool.sample && tool.sample.inputs) || [];
-    const state = {
-      tool, post, slots,
-      usePost: !!(post && (post.kind === "video" || post.kind === "photo") && (post.toolId === tool.id || q.recreate)),
-      generated: false,
-      variantIndex: 0,
-      variants: tool.variants || [],
-      before: post && post.kind === "photo" && post.media && post.media.inputs && post.media.inputs[0] ? post.media.inputs[0].src : null,
-      after: post && post.kind === "photo" && post.media ? post.media.src : null,
-      stageMedia: null,
-      template: { need: tool.inputCount || (tool.inputs && tool.inputs.length) || 12, userCount: 0, userNames: [] },
-      rendering: false,
-    };
-    state.stageMedia = isVideo ? stageMediaFor(tool, post, state.usePost && post.kind === "video") : null;
+    const looksList = !isVideo && (tool.variants || []).length > 1 ? tool.variants : [];
+    // the kit repeats some look names within one model, so number the repeats
+    const lookName = (v, i) => { const name = (x) => x.label || x.title, n = looksList.slice(0, i).filter((x) => name(x) === name(v)).length; return name(v) + (n ? " " + (n + 1) : ""); };
+    const key = tool.id + "|" + (post ? post.id : "");
+    const kept = sessions[key];
+    const state = kept && (kept.files.length || kept.slots.some((s) => s.user)) ? kept
+      : (sessions[key] = { slots: isTemplate ? [] : buildSlots(tool, post), files: [], look: post ? -1 : 0, result: null, dirty: false, rendering: false });
+    state.rendering = false;
+    const slots = state.slots;
+    const base = isVideo ? exampleMedia(tool, post) : null;
+    const need = isTemplate ? tool.inputCount || base.inputs.length || 12 : slots.length;
+    const noun = isTemplate || slots.every((s) => s.kind === "photo") ? "photo" : slots.length === 1 ? NOUN[slots[0].kind] : "file";
+    const addLabel = need > 1 ? "Choose " + need + " " + noun + "s" : "Choose a " + noun;
+    const ownCount = () => (isTemplate ? state.files.length : slots.filter((s) => s.user).length);
 
-    const originLabel = post && state.usePost ? "Original post" : "Creator example";
-    const looks = state.variants.length > 1 && !isVideo
-      ? '<div class="looks"><span class="lbl">Looks</span>' + state.variants.map((v, i) => '<button class="look ' + (i === state.variantIndex ? "active" : "") + '" data-look="' + i + '" type="button">' + esc(v.label || v.title) + "</button>").join("") + "</div>"
-      : "";
-    const twinOf = (i) => {
-      const n = normTxt(slots[i].instruction);
-      if (n.length < 12) return 0;
-      for (let j = 0; j < i; j++) if (normTxt(slots[j].instruction) === n) return j + 1;
-      return 0;
-    };
+    // ---------- what the stage shows ----------
+    function pair() {
+      const v = looksList[state.look];
+      if (v) return { before: v.before || tool.before, after: v.after || tool.after, alt: v.title };
+      if (post) { const m = AH.mediaOf(post); return { before: m.before, after: m.after, alt: tool.title }; }
+      return { before: tool.before, after: tool.after || tool.poster, alt: tool.title };
+    }
+    function stageMedia() {
+      const r = state.result;
+      if (!r || !r.mine) return base;
+      if (r.clip) return { src: r.clip.url, poster: r.clip.poster, duration: r.clip.dur, timeline: null, inputs: [] };
+      const own = r.own || [];
+      const inputs = base.inputs.map((x, i) => (own[i] ? { src: own[i], alt: x.alt } : x));
+      return Object.assign({}, base, { own: r.own, audio: r.audio, inputs, poster: own.find(Boolean) || base.poster });
+    }
+    function snapshot() {
+      const r = { mine: ownCount() > 0 };
+      if (!r.mine) return r;
+      if (isTemplate) r.own = Array.from({ length: base.timeline ? need : state.files.length }, (_, i) => state.files[i % state.files.length].url);
+      else if (!isVideo) r.photo = slots[0].user.url;
+      else {
+        const own = slots.map((s) => (s.user && s.kind === "photo" ? s.user.url : null));
+        if (own.some(Boolean)) r.own = own;
+        slots.forEach((s) => { if (s.user && s.kind === "audio") r.audio = s.user.url; if (s.user && s.kind === "video") r.clip = s.user; });
+      }
+      return r;
+    }
+    function resultNote() {
+      const r = state.result;
+      if (!r || !r.mine) return "";
+      if (r.clip) return "Demo preview: your clip plays as shot. The effect runs in the real tool.";
+      if (!isVideo) return /stag|clutter|remove|re-edit/i.test(tool.title + tool.id) ? "Demo preview: color only. Adding or removing objects happens in the real tool." : "Demo preview: color is estimated from this tool's example.";
+      if (isTemplate) return "Demo preview: your photos on this tour" + (base.timeline ? "'s real cut times." : ", with even cuts.");
+      return "Demo preview: your " + (ownCount() < need ? "files in their cuts, the example in the rest." : "files in every cut, with simulated camera moves.");
+    }
+    const badgeText = () => (state.result ? (state.result.mine ? "Your preview" : "Example result") : post ? "Original post" : "Example");
+    function stageHTML() {
+      const badge = '<span class="stage-badge">' + badgeText() + "</span>";
+      if (!isVideo) {
+        const p = pair(), r = state.result;
+        const before = r && r.photo ? r.photo : p.before, after = r && r.photo ? r.graded : p.after;
+        const two = before && before !== after;
+        return badge + AH.compareHTML({ before: two ? before : null, after, alt: p.alt, eager: true, pos: two ? 50 : null });
+      }
+      const m = stageMedia();
+      return badge + AH.playerHTML(m);
+    }
 
-    const makeSub = isTemplate
-      ? "Add " + state.template.need + " photos from one listing. We preloaded the example so you can try it now."
-      : (slots.length > 1
-        ? "Upload the " + slots.length + " inputs in this order. We preloaded the example so you can try it now."
-        : "Upload one " + (slots[0].kind === "video" ? "short clip" : slots[0].kind === "audio" ? "audio track" : "photo") + ". We preloaded the example so you can try it now.");
-    const renderCost = tool.credits ? tool.credits + " credit" + (tool.credits > 1 ? "s" : "") : "Free";
-    const estTime = isTemplate ? "about 40 seconds" : isVideo ? "about 15 seconds" : "about 8 seconds";
+    // ---------- the two buttons, shared by the desktop panel and the phone bar ----------
+    function actions() {
+      const add = { label: addLabel, run: pickFiles }, own = ownCount(), left = need - own, r = state.result;
+      if (r && !state.dirty) return r.mine ? [{ label: "Publish", run: publish }, { label: "Share", run: shareTool }] : [add, { label: "Publish", run: publish }];
+      if (own) return [{ label: "Generate", run: generate }, left > 0 ? { label: "Add " + left + " more", run: pickFiles } : null];
+      return [add, { label: post ? (noun === "photo" ? "Use their photo" + (need > 1 ? "s" : "") : "Use theirs") : "Try the example", run: generate }];
+    }
+    function drawActions() {
+      const list = actions();
+      root.querySelectorAll("[data-actions]").forEach((host) => {
+        host.innerHTML = "";
+        list.forEach((a, i) => {
+          if (!a) return;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn " + (i ? "second" : "primary");
+          b.textContent = state.rendering && !i ? "Rendering" : a.label;
+          b.disabled = state.rendering;
+          b.addEventListener("click", a.run);
+          host.appendChild(b);
+        });
+      });
+      root.querySelector("#simNote").textContent = resultNote();
+    }
 
-    const recreateBar = post && (q.recreate)
-      ? '<div class="recreate-bar">' + AH.avatarHTML(post.author) +
-        '<div><b>Recreating ' + esc(post.author) + "'s " + esc(post.title) + "</b><br>Their inputs are loaded below. Swap in yours or just render.</div></div>"
-      : "";
-
-    const relatedAll = AH.toolFeed(tool.id);
-    const feedCount = relatedAll.length;
-    const related = relatedAll.slice(0, 10);
-    const shareTarget = post && post.id ? post.id : (relatedAll[0] ? relatedAll[0].id : null);
-
-    const stageFootChips =
-      '<div class="chips">' +
-      '<span class="chip">' + icon("sparkle", "sm") + AH.ioLine(tool) + "</span>" +
-      (isVideo && state.stageMedia.duration ? '<span class="chip">' + icon("clock", "sm") + AH.fmtSec(state.stageMedia.duration) + "</span>" : "") +
-      (tool.credits != null ? '<span class="chip">' + renderCost + "</span>" : '<span class="chip">Free</span>') +
-      (state.stageMedia && state.stageMedia.outs && state.stageMedia.outs.length ? '<span class="chip gold">+' + state.stageMedia.outs.length + " extra output" + (state.stageMedia.outs.length > 1 ? "s" : "") + "</span>" : "") +
-      (feedCount ? '<a class="chip chip-btn" href="#/feed?tool=' + encodeURIComponent(tool.id) + '">See ' + feedCount + " result" + (feedCount > 1 ? "s" : "") + " →</a>" : "") +
-      "</div>" +
-      '<div class="stage-tools">' +
-      '<button class="iconbtn" data-stage="like" title="Like" aria-label="Like">' + icon("heart") + "</button>" +
-      '<button class="iconbtn save" data-stage="save" title="Save" aria-label="Save">' + icon("bookmark") + "</button>" +
-      '<button class="iconbtn" data-stage="share" title="Share" aria-label="Share">' + icon("share") + "</button>" +
-      "</div>";
+    // ---------- markup ----------
+    const byline = '<p class="byline"><span>by <button class="linkish" type="button" data-follow-name="' + esc(tool.creator) + '" title="Follow ' + esc(tool.creator) + '">' + esc(tool.creator) + "</button></span>" +
+      (tool.ratingCount ? '<span class="stars">' + icon("star", "sm") + (Math.round(tool.rating * 10) / 10).toFixed(1) + " (" + tool.ratingCount + ")</span>" : "") + "</p>";
+    const guide = isTemplate || !(tool.ports || []).length || !isVideo
+      ? (tool.requirements || []).map((r) => "<li>" + esc(r) + "</li>")
+      : slots.filter((s) => s.instruction).map((s) => "<li><b>" + esc(s.label) + ".</b> " + esc(s.instruction) + "</li>");
+    const cost = tool.credits ? tool.credits + " credit" + (tool.credits > 1 ? "s" : "") : "Free";
+    const time = isTemplate ? "about 40 seconds" : isVideo ? "about 15 seconds" : "about 8 seconds";
+    const relatedAll = AH.toolFeed(tool.id), feedCount = relatedAll.length;
+    AH.postOrder = relatedAll.map((x) => x.id);
+    const target = post ? post.id : relatedAll[0] ? relatedAll[0].id : null;
 
     root.innerHTML =
       '<div class="tool-top">' +
-      '<a class="crumb" href="#/' + AH.param({ kind: tool.kind === "video" || tool.kind === "templates" ? tool.kind : tool.kind }) + '">' + icon("arrowLeft", "sm") + " All " + AH.KIND_PLURAL[tool.kind] + "</a>" +
-      '<div class="tool-head">' +
-      '<div class="chips">' +
-      '<span class="chip mint">' + AH.KIND_SINGULAR[tool.kind] + "</span>" +
-      (tool.rating ? '<span class="chip">' + icon("star", "sm") + Math.round(tool.rating * 10) / 10 + ' <span class="muted">(' + (tool.ratingCount || 0) + ")</span></span>" : "") +
-      (tool.dynamic ? '<span class="chip gold">' + icon("layers", "sm") + "Dynamic inputs</span>" : "") +
-      '<span class="chip chip-btn" data-follow-chip="' + esc(tool.creator) + '">By ' + esc(tool.creator) + "</span>" +
-      "</div>" +
-      '<h1 class="display">' + esc(tool.title) + "</h1>" +
-      '<p class="lede">' + esc(tool.summary || "") + "</p>" +
-      "</div></div>" +
+      '<a class="crumb" href="#/' + AH.param({ kind: tool.kind }) + '">' + icon("arrowLeft", "sm") + " All " + AH.KIND_PLURAL[tool.kind] + "</a>" +
+      '<h1 class="display">' + esc(tool.title) + "</h1>" + byline +
+      '<p class="lede">' + esc(tool.summary || "") + "</p></div>" +
 
       '<div class="tool-grid">' +
-      '<section class="stage-col">' +
-      '<div class="card stage" id="stage">' +
-      '<div class="stage-hold" id="stageHold"><span class="stage-badge">' + icon("sparkle", "sm") + '<span id="stageBadgeTxt">' + originLabel + '</span></span>' + stageInner(tool, state) + "</div>" +
-      looks +
-      '<div class="stage-foot">' + stageFootChips + "</div>" +
-      "</div>" +
-      (tool.requirements && tool.requirements.length && (isTemplate || (tool.ports || []).length === 0) && tool.kind !== "photo" && tool.kind !== "models"
-        ? '<details class="tool-notes"><summary>What makes a great result</summary><ul class="reqs">' + tool.requirements.map((r) => "<li>" + icon("check", "sm") + "<span>" + esc(r) + "</span></li>").join("") + "</ul></details>"
-        : "") +
-      (tool.categories && tool.categories.length ? '<div class="tagchips">' + tool.categories.map((c) => '<a class="chip chip-btn" href="#/feed?tool=' + encodeURIComponent(tool.id) + '">' + esc(c) + "</a>").join("") + "</div>" : "") +
+      '<section class="stage-col" aria-label="Result">' +
+      '<div class="card stage" id="stage"><div class="stage-hold" id="stageHold">' + stageHTML() + "</div>" +
+      (looksList.length ? '<div class="looks" role="group" aria-label="Looks">' + looksList.map((v, i) => '<button class="look ' + (i === state.look ? "active" : "") + '" data-look="' + i + '" type="button">' + esc(lookName(v, i)) + "</button>").join("") + "</div>" : "") +
+      '<div class="stage-foot"><p class="simnote" id="simNote" role="status"></p>' +
+      '<div class="stage-tools">' +
+      '<button class="iconbtn" data-stage="like" type="button" aria-label="Like">' + icon("heart") + "</button>" +
+      '<button class="iconbtn save" data-stage="save" type="button" aria-label="Save">' + icon("bookmark") + "</button>" +
+      '<button class="iconbtn" data-stage="share" type="button" aria-label="Share">' + icon("share") + "</button></div></div></div>" +
+      ((tool.categories || []).length ? '<div class="tagchips">' + tool.categories.slice(0, 4).map((c) => '<a class="chip chip-btn" href="#/' + AH.param({ kind: tool.kind, tag: c }) + '">' + esc(c) + "</a>").join("") + "</div>" : "") +
       "</section>" +
 
-      '<aside class="make-col">' +
-      '<div class="card make" id="make">' +
-      '<div class="make-head"><h2>Make yours</h2><span class="chip mint">' + icon("bolt", "sm") + "Demo</span></div>" +
-      '<p class="make-sub">' + esc(makeSub) + "</p>" +
-      recreateBar +
+      '<aside class="make-col"><div class="card make" id="make">' +
+      (need > 1 ? '<h2 class="make-title">' + need + " " + noun + "s" + (isTemplate ? " from one listing" : ", in this order") + "</h2>" : "") +
+      (post ? '<div class="recreate-bar">' + AH.avatarHTML(post.author) + "<span>Recreating <b>" + esc(post.title) + "</b> by " + esc(post.author) + "</span></div>" : "") +
       '<div class="slots" id="slots"></div>' +
-      '<button class="btn primary big" id="gen" type="button">' + (state.usePost ? "Recreate this look" : (slots.length > 1 || isTemplate ? "Generate with the example" : "Try it with the example")) + "</button>" +
-      '<div class="aftergen" id="aftergen" hidden>' +
-      '<a class="btn" id="pubBtn" href="#/publish?tool=' + encodeURIComponent(tool.id) + '">' + icon("plus", "sm") + "Publish to Feed</a>" +
-      '<button class="btn" id="shareBtn" type="button">' + icon("share", "sm") + "Share</button>" +
+      '<div class="actions" data-actions></div>' +
+      '<p class="make-foot">' + cost + ", " + time + ". Files stay on this device.</p>" +
+      (guide.length ? '<details class="tool-notes"><summary>Photo guide</summary><ul class="reqs">' + guide.join("") + "</ul></details>" : "") +
+      '<input type="file" id="multi" hidden' + (need > 1 ? " multiple" : "") + ' accept="' + (isTemplate ? "image/*" : Array.from(new Set(slots.map((s) => ACCEPT[s.kind]))).join(",")) + '">' +
+      "</div></aside>" +
+
+      '<section class="madewith"><div class="sec-head"><h2>Made with this tool</h2><a href="#/feed?tool=' + encodeURIComponent(tool.id) + '&time=all">See all ' + feedCount + "</a></div>" +
+      '<div class="mw-strip">' + relatedAll.slice(0, 10).map(AH.miniCardHTML).join("") + "</div></section>" +
       "</div>" +
-      '<div class="make-foot"><span>' + renderCost + " · " + estTime + " · no sign in</span>" +
-      '<span class="creatorline">' + AH.avatarHTML(tool.creator) + "Made by " + esc(tool.creator) + ' <button class="followbtn" type="button" data-follow="' + esc(tool.creator) + '">Follow</button></span></div>' +
-      "</div>" +
-      "</aside>" +
+      '<div class="mobar" id="mobar" data-actions></div>';
 
-      '<section class="madewith">' +
-      '<div class="sec-head"><h2>Made with this tool</h2><a href="#/feed?tool=' + encodeURIComponent(tool.id) + '">View all ' + feedCount + " →</a></div>" +
-      '<div class="mw-strip">' +
-      related.map((it) => {
-        const th = AH.mediaThumb(it);
-        return '<button class="mw-card" type="button" data-post="' + esc(it.id) + '">' +
-          '<div class="mw-thumb">' + AH.lazyImg(th.src, it.title) + (it.kind === "video" ? '<span class="play-pip">' + icon("play", "sm") + "</span>" : "") + "</div>" +
-          '<div class="mw-meta">' + AH.avatarHTML(it.author) + "<span>" + esc(it.author) + '</span><span class="likes">' + icon("heart", "sm") + AH.fmtNum(AH.likesOf(it)) + "</span></div>" +
-          "</button>";
-      }).join("") +
-      '<a class="mw-card" href="#/publish?tool=' + encodeURIComponent(tool.id) + '" style="text-decoration:none">' +
-      '<div class="mw-thumb" style="display:grid;place-items:center;border-style:dashed;color:var(--soft)">' + icon("plus", "lg") + "</div>" +
-      '<div class="mw-meta">' + "<span>Publish yours</span></div></a>" +
-      "</div></section>" +
-      "</div>" +
+    const stageEl = root.querySelector("#stage"), stageHold = root.querySelector("#stageHold");
+    const slotsEl = root.querySelector("#slots"), multi = root.querySelector("#multi");
+    let compareApi = null, playerApi = null;
 
-      '<div class="mobar" id="mobar"><span class="hint" id="mobarHint">' + renderCost + "<br>" + esc(AH.ioLine(tool)) + '</span><button class="btn primary" id="mobarBtn" type="button">' +
-      (state.usePost ? "Recreate this look" : "Try with the example") + "</button></div>";
-
-    // ---------- mount ----------
-    const stageHold = root.querySelector("#stageHold");
-    const slotsEl = root.querySelector("#slots");
-    const genBtn = root.querySelector("#gen");
-    const aftergen = root.querySelector("#aftergen");
-    const mobarBtn = root.querySelector("#mobarBtn");
-    let compareApi = null;
-    let playerApi = null;
-
-    function bindStageMedia() {
-      compareApi = AH.initCompare(stageHold, { animate: !state.generated && !state.usePost });
-      if (isVideo) {
-        playerApi = AH.initPlayer(stageHold, {
-          timeline: state.stageMedia.timeline, duration: state.stageMedia.duration,
-          onActive: (idx) => {
-            if (!slotsEl) return;
-            slotsEl.querySelectorAll(".slot").forEach((s) => s.classList.toggle("hot", Number(s.dataset.i) === idx));
-          },
-        });
-      }
+    function markHot(i) { slotsEl.querySelectorAll(".slot").forEach((s) => s.classList.toggle("hot", Number(s.dataset.i) === i)); }
+    function bindStage() {
+      if (!isVideo) { compareApi = AH.initCompare(stageHold, { animate: !state.result && !post }); return; }
+      const m = stageMedia();
+      playerApi = AH.initPlayer(stageHold, { timeline: m.timeline, duration: m.duration, own: m.own, audio: m.audio, autoplay: true, onActive: (i) => { if (slots.length > 1) markHot(i); } });
+    }
+    function drawStage() {
+      const old = playerApi && playerApi.video;
+      if (old) old.pause();
+      stageHold.innerHTML = stageHTML();
+      bindStage();
     }
 
-    function acceptFor(kind) {
-      if (kind === "video") return "video/*";
-      if (kind === "audio") return "audio/*";
-      return "image/*";
-    }
-
+    // ---------- inputs ----------
     function slotHTML(s, i) {
-      const twin = twinOf(i);
-      const tr = s.tr && s.tr.length ? s.tr : null;
-      const first = tr ? tr[0][0] : 0;
-      const timeChip = tr ? '<button class="mini time" type="button" data-act="seek" data-i="' + i + '">' + icon("clock", "sm") + " " + AH.fmtDur(first) + (tr.length > 1 ? " · " + tr.length + " cuts" : "") + "</button>" : "";
-      const kindLabel = s.kind === "photo" ? "photo" : s.kind;
-      const thumb = s.kind === "photo"
-        ? '<img src="' + esc(s.user || s.example) + '" alt="">'
-        : s.kind === "video"
-          ? '<video src="' + esc(s.user || s.example) + '" muted playsinline preload="metadata"></video>'
-          : '<span class="audio-ic">' + icon("wave") + "</span>";
-      return '<div class="slot ' + (s.user ? "user " : "") + '" data-i="' + i + '" tabindex="0" role="button" aria-label="Add ' + esc(s.label) + '">' +
-        '<div class="slot-thumb">' + thumb + '<span class="slot-num">' + (i + 1) + "</span></div>" +
-        '<div class="slot-info">' +
-        '<div class="slot-title">' + esc(s.label) + (s.alt ? ' <span class="slot-alt">' + esc(s.alt) + "</span>" : "") + "</div>" +
-        (s.instruction ? '<div class="slot-hint">' + esc(s.instruction) + "</div>" : "") +
-        '<div class="slot-meta">' + timeChip +
-        (twin ? '<span class="mini twin">Looks like #' + twin + " · match the example</span>" : "") +
-        (s.user ? '<span class="mini yours">Your ' + kindLabel + "</span>" : '<span class="mini">Example ready</span>') +
-        "</div></div>" +
-        '<div class="slot-actions"><button class="slot-act" type="button" data-act="add" data-i="' + i + '">' + (s.user ? "Replace" : "Add") + "</button>" +
-        (s.user ? '<button class="slot-ex" type="button" data-act="example" data-i="' + i + '">Use example</button>' : "") +
-        "</div>" +
-        '<input type="file" hidden accept="' + acceptFor(s.kind) + '">' +
-        "</div>";
+      const src = s.user ? s.user.url : s.example;
+      const thumb = s.kind === "photo" ? '<img src="' + esc(src) + '" alt="">'
+        : s.kind === "video" ? '<video src="' + esc(src) + '" muted playsinline preload="metadata"></video>'
+        : '<span class="audio-ic">' + icon("wave") + "</span>";
+      const cue = s.tr ? '<button class="cue" type="button" data-act="seek" aria-label="Show ' + esc(s.label) + ' in the video">' + AH.fmtCue(s.tr[0][0], base.duration) + "</button>" : "";
+      const up = s.user && i > 0 && slots[i - 1].kind === s.kind ? '<button class="slot-ic" type="button" data-act="up" aria-label="Move up to ' + i + '">' + icon("up", "sm") + "</button>" : "";
+      return '<div class="slot' + (s.user ? " user" : "") + '" data-i="' + i + '">' +
+        '<button class="slot-thumb" type="button" data-act="add" aria-label="' + (s.user ? "Replace " : "Add ") + esc(s.label) + '">' + thumb + (slots.length > 1 ? '<span class="slot-num">' + (i + 1) + "</span>" : "") + "</button>" +
+        '<div class="slot-info"><div class="slot-title">' + esc(s.label) + "</div>" +
+        '<div class="slot-hint">' + (s.user ? esc(s.user.name) : esc(s.hint)) + "</div></div>" +
+        '<div class="slot-actions">' + cue + up +
+        (s.user ? '<button class="slot-ic" type="button" data-act="clear" aria-label="Remove your file">' + icon("close", "sm") + "</button>" : '<button class="slot-act" type="button" data-act="add" aria-hidden="true" tabindex="-1">Add</button>') +
+        '</div><input type="file" hidden accept="' + ACCEPT[s.kind] + '"></div>';
     }
-
     function templateHTML() {
-      const t = state.template;
-      const ex = (tool.inputs || []).slice(0, 9).map((i) => '<img src="' + esc(i.src) + '" alt="" loading="lazy">').join("");
-      const more = Math.max(0, (tool.inputs || []).length - 9);
-      return '<div class="shootslot">' +
-        '<div class="top"><b>Listing photos</b><span class="chip"><span class="count">' + t.userCount + "</span> / " + t.need + "</span></div>" +
-        '<div class="hint">' + esc((tool.requirements && tool.requirements[0]) || "Any mix of interiors and exteriors from one listing. The template picks cuts from them.") + "</div>" +
-        '<div class="exstrip">' + ex + (more ? '<span class="more" style="align-self:center;padding:0 6px">+' + more + " more in the example</span>" : "") + "</div>" +
-        '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">' +
-        '<button class="slot-act" type="button" data-act="multi">' + (t.userCount ? "Add more photos" : "Add your photos") + "</button>" +
-        (t.userCount ? '<button class="slot-ex" type="button" data-act="reset">Use the example shoot</button>' : '<span class="mini">Example shoot ready · ' + t.need + " photos</span>") +
-        "</div>" +
-        '<input type="file" hidden accept="image/*" multiple>' +
-        "</div>";
+      const n = state.files.length, ex = base.inputs, shown = 11;
+      const more = (n || ex.length) - shown;
+      const tiles = n
+        ? state.files.slice(0, shown).map((f, i) => '<span class="tile yours"><img src="' + esc(f.url) + '" alt=""><button type="button" data-act="drop" data-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">' + icon("close", "sm") + "</button></span>")
+        : ex.slice(0, shown).map((x) => '<span class="tile"><img src="' + esc(x.src) + '" alt="" loading="lazy"></span>');
+      const hint = !n ? "Mix rooms and exteriors. The tour picks the cuts." : n < need ? need - n + " more fills the tour. Until then we repeat yours." : "You have enough for the full tour.";
+      return '<div class="shootslot"><div class="top"><b class="count' + (n >= need ? " full" : "") + '">' + n + " of " + need + "</b><span>" + hint + "</span>" +
+        (n ? '<button class="linkish" type="button" data-act="reset">Clear</button>' : "") + "</div>" +
+        '<div class="tiles"><button class="tile add" type="button" data-act="multi" aria-label="Add photos">' + icon("plus") + "</button>" + tiles.join("") + (more > 0 ? '<span class="tile more">+' + more + "</span>" : "") + "</div></div>";
     }
+    function drawSlots() {
+      slotsEl.innerHTML = isTemplate ? templateHTML() : slots.map(slotHTML).join("");
+      if (slots.length > 1 && playerApi) markHot(playerApi.getActive());
+    }
+    function changed() { if (state.result) state.dirty = true; drawSlots(); drawActions(); }
+    function pickFiles() { multi.click(); }
 
-    function renderSlots() {
-      if (isTemplate) {
-        slotsEl.innerHTML = templateHTML();
-        const inp = slotsEl.querySelector('input[type="file"]');
-        inp.addEventListener("change", () => {
-          if (inp.files && inp.files.length) {
-            state.template.userCount = Math.min(state.template.need, state.template.userCount + inp.files.length);
-            state.template.userNames = state.template.userNames.concat(Array.from(inp.files).map((f) => f.name));
-            renderSlots(); refreshGenLabel();
-            AH.toast("Added " + inp.files.length + " photos (" + state.template.userCount + " of " + state.template.need + ")", "check");
-          }
-        });
-        return;
+    async function place(files, at) {
+      let added = 0, failed = "", spare = 0;
+      if (files.length > 6) AH.toast("Adding " + files.length + " photos", "upload");
+      for (const f of files) {
+        const kind = f.type.indexOf("video/") === 0 ? "video" : f.type.indexOf("audio/") === 0 ? "audio" : "photo";
+        const slot = isTemplate ? null : at != null ? slots[at] : slots.find((s) => !s.user && s.kind === kind) || (need === 1 ? slots[0] : null);
+        if (isTemplate ? state.files.length >= need || kind !== "photo" : !slot || slot.kind !== kind) { spare++; continue; }
+        try {
+          const read = await AH.readFile(f);
+          if (isTemplate) state.files.push(read); else slot.user = read;
+          added++;
+        } catch (e) { failed = e.message; }
       }
-      slotsEl.innerHTML = slots.map(slotHTML).join("");
-      slotsEl.querySelectorAll(".slot").forEach((row) => {
-        const i = Number(row.dataset.i);
-        const inp = row.querySelector('input[type="file"]');
-        const open = () => inp.click();
-        row.addEventListener("click", (e) => {
-          if (e.target.closest("[data-act='example']")) {
-            state.slots[i].user = null; state.slots[i].userName = null;
-            renderSlots(); refreshGenLabel();
-            e.stopPropagation(); return;
-          }
-          if (e.target.closest("[data-act='seek']")) {
-            e.stopPropagation();
-            if (playerApi) { playerApi.seekToInput(i); playerApi.highlight(i); setTimeout(() => playerApi.highlight(null), 1400); }
-            return;
-          }
-          open();
-        });
-        row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
-        row.addEventListener("pointerenter", () => {
-          if (!playerApi) return;
-          slotsEl.querySelectorAll(".slot").forEach((s2) => s2.classList.remove("hot"));
-          playerApi.highlight(i);
-        });
-        row.addEventListener("pointerleave", () => {
-          if (!playerApi) return;
-          playerApi.highlight(null);
-          const a = playerApi.getActive ? playerApi.getActive() : -1;
-          const el = slotsEl.querySelector('.slot[data-i="' + a + '"]');
-          if (el) el.classList.add("hot");
-        });
-        inp.addEventListener("change", () => {
-          const f = inp.files && inp.files[0];
-          if (!f) return;
-          const old = state.slots[i].user;
-          if (old && old.indexOf("blob:") === 0) URL.revokeObjectURL(old);
-          state.slots[i].user = URL.createObjectURL(f);
-          state.slots[i].userName = f.name;
-          renderSlots(); refreshGenLabel();
-          AH.toast("Added " + f.name, "check");
-        });
-      });
+      if (!root.contains(slotsEl)) return;
+      if (added) changed();
+      if (failed) AH.toast(failed, "info");
+      else if (spare) AH.toast(added ? "Added " + added + ". This tool takes " + need + "." : "That file type does not fit here", "info");
+      else if (need > 1) AH.toast(added === 1 ? "Photo added" : added + " added in order. Use the arrows to reorder.", "check");
+      return added;
     }
 
-    function genLabel() {
-      if (isTemplate) return state.template.userCount ? "Generate with my photos" : "Generate with the example";
-      const anyUser = slots.some((s) => s.user);
-      if (state.usePost && !state.generated) return "Recreate this look";
-      if (anyUser) return slots.length > 1 ? "Generate my version" : "Generate my photo";
-      return slots.length > 1 ? "Generate with the example" : "Try it with the example";
-    }
-    function refreshGenLabel() {
-      if (state.rendering) return;
-      const label = genLabel();
-      genBtn.textContent = label;
-      mobarBtn.textContent = label;
-    }
+    slotsEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]"), row = e.target.closest(".slot");
+      const act = b ? b.dataset.act : row ? "add" : "";
+      if (e.target.matches("input") || !act) return;
+      if (act === "multi") return pickFiles();
+      if (act === "reset") { state.files = []; return changed(); }
+      if (act === "drop") { state.files.splice(Number(b.dataset.i), 1); return changed(); }
+      const i = Number(row.dataset.i);
+      if (act === "add") return row.querySelector("input").click();
+      if (act === "clear") { slots[i].user = null; return changed(); }
+      if (act === "up") { const t = slots[i - 1].user; slots[i - 1].user = slots[i].user; slots[i].user = t; return changed(); }
+      if (act === "seek" && playerApi) { playerApi.pause(); playerApi.seekToInput(i); stageEl.scrollIntoView({ block: "nearest" }); }
+    });
+    slotsEl.addEventListener("change", (e) => { const row = e.target.closest(".slot"); if (row && e.target.files.length) place(Array.from(e.target.files).slice(0, 1), Number(row.dataset.i)); });
+    slotsEl.addEventListener("pointerover", (e) => { const row = e.target.closest(".slot"); if (playerApi && row && e.pointerType === "mouse") playerApi.highlight(Number(row.dataset.i)); });
+    slotsEl.addEventListener("pointerleave", () => { if (playerApi) playerApi.highlight(null); });
+    multi.addEventListener("change", () => { const f = Array.from(multi.files); multi.value = ""; if (f.length) place(f); });
+    AH.dropZone(root.querySelector("#make"), (files, e) => {
+      const row = e.target.closest(".slot");
+      place(files, row && files.length === 1 ? Number(row.dataset.i) : null);
+    });
 
-    function bindFollow(scope) {
-      scope.querySelectorAll("[data-follow]").forEach((b) => {
-        const name = b.dataset.follow;
-        const upd = () => { const on = !!AH.state.follows[name]; b.classList.toggle("on", on); b.textContent = on ? "Following" : "Follow"; };
-        upd();
-        b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); AH.toggleFollow(name); upd(); AH.toast((AH.state.follows[name] ? "Following " : "Unfollowed ") + name, "users"); });
-      });
-    }
-
-    function refreshStage() {
-      const badge = stageHold.querySelector("#stageBadgeTxt");
-      if (badge) badge.textContent = state.generated ? (post && state.usePost ? "Recreated result" : "Your result") : originLabel;
-    }
-
-    function renderStage() {
-      state.stageMedia = isVideo ? stageMediaFor(tool, post, state.usePost && post && post.kind === "video") : state.stageMedia;
-      stageHold.innerHTML = '<span class="stage-badge">' + icon("sparkle", "sm") + '<span id="stageBadgeTxt">' + (state.generated ? "Your result" : originLabel) + "</span></span>" + stageInner(tool, state);
-      bindStageMedia();
-      if (isVideo && state.generated) playerApi.play();
-    }
-
-    function runGenerate() {
+    // ---------- generate, publish, share ----------
+    async function generate() {
       if (state.rendering) return;
       state.rendering = true;
-      const hadUsePost = state.usePost;
-      const steps = isVideo ? ["Reading your photos", "Matching the camera move", "Laying in transitions", "Finishing the cut"] : ["Reading your photo", "Balancing light", "Applying the look", "Finishing"];
-      const total = isVideo ? 2200 : 1500;
-      const t0 = performance.now();
+      const next = snapshot(), p = isVideo ? null : pair();
+      drawActions();
+      if (playerApi) playerApi.pause();
+      const r = stageEl.getBoundingClientRect();
+      const seen = Math.min(r.bottom, innerHeight - 60) - Math.max(r.top, 60);
+      if (seen < 0.75 * Math.min(r.height, innerHeight - 120)) stageEl.scrollIntoView({ block: "start" });
+      const shot = () => stageHold.querySelector(".cmp, .cmp-solo, .player");
+      const start = isVideo ? (next.own || []).find(Boolean) || (base.inputs[0] && base.inputs[0].src) || base.poster : next.photo || p.before || p.after;
+      const fx = AH.bits(shot(), { from: start });
       const overlay = document.createElement("div");
       overlay.className = "stage-render";
-      overlay.innerHTML = '<div class="ring"></div><b>' + (isTemplate ? "Building your tour" : isVideo ? "Rendering your video" : "Rendering your photo") + '</b><span data-step>' + steps[0] + '…</span><div class="rbar"><i></i></div>';
+      overlay.setAttribute("role", "status");
+      overlay.innerHTML = "<b>" + (isTemplate ? "Building your tour" : isVideo ? "Rendering your video" : "Rendering your photo") + "</b>";
       stageHold.appendChild(overlay);
-      genBtn.disabled = true; mobarBtn.disabled = true;
-      genBtn.textContent = "Rendering…"; mobarBtn.textContent = "Rendering…";
-      const bar = overlay.querySelector(".rbar i");
-      const stepEl = overlay.querySelector("[data-step]");
-      const timer = setInterval(() => {
-        const k = Math.min(1, (performance.now() - t0) / total);
-        bar.style.width = (k * 100).toFixed(0) + "%";
-        stepEl.textContent = steps[Math.min(steps.length - 1, Math.floor(k * steps.length))] + "…";
-        if (k >= 1) {
-          clearInterval(timer);
-          overlay.remove();
-          state.rendering = false;
-          state.generated = true;
-          genBtn.disabled = false; mobarBtn.disabled = false;
-          state.usePost = false;
-          if (isVideo) {
-            renderStage();
-          } else if (hadUsePost) {
-            state.before = null; state.after = null;
-            renderStage();
-            if (compareApi) { compareApi.set(100); compareApi.animateTo(100, 54, 950); }
-            refreshStage();
-          } else if (compareApi) {
-            compareApi.set(100); compareApi.animateTo(100, 54, 950);
-            refreshStage();
-          } else {
-            renderStage(); refreshStage();
-          }
-          aftergen.hidden = false;
-          const label = genLabel();
-          genBtn.textContent = isVideo || isTemplate ? "Render again" : "Render again";
-          mobarBtn.textContent = "Publish to Feed";
-          mobarBtn.onclick = null;
-          bindMobar();
-          const first = AH.markGenerated(tool.id);
-          AH.toast(first ? "Done. +10 XP for your first render with this tool" : "Done. Demo render ready", "check");
-        }
-      }, 60);
+      let failed = "";
+      const work = next.photo ? AH.previewLook(next.photo, p.before, p.after).then((u) => { next.graded = u; }).catch((e) => { failed = e.message; }) : null;
+      await Promise.all([work, new Promise((done) => setTimeout(done, isVideo ? 1700 : 1150))]);
+      state.rendering = false;
+      if (failed) { fx.stop(); if (root.contains(stageHold)) { overlay.remove(); drawActions(); AH.toast(failed, "info"); } return; }
+      state.result = next;
+      state.dirty = false;
+      const first = AH.markGenerated(tool.id);
+      if (!root.contains(stageHold)) return fx.stop(); // left the page while it rendered
+      drawStage();
+      drawActions();
+      if (first) AH.toast("+10 XP, first render with this tool", "check");
+      const el = shot();
+      fx.attach(el);
+      if (compareApi) compareApi.set(0);
+      if (playerApi) playerApi.pause();
+      await fx.settle(isVideo ? stageMedia().poster : next.graded || p.after);
+      if (!stageHold.contains(el)) return;
+      if (compareApi) compareApi.animateTo(0, 50, 950);
+      if (playerApi && !AH.still()) playerApi.autoplay();
+    }
+    function publish() {
+      const r = state.result, m = isVideo ? stageMedia() : null, p = isVideo ? null : pair();
+      const media = isVideo
+        ? { src: m.src, poster: m.poster || "", dur: m.duration || 0, tl: m.timeline, inputs: m.inputs, own: m.own || null, audio: m.audio || null }
+        : r.photo ? { src: r.graded, inputs: [{ src: r.photo }] } : { src: p.after, inputs: p.before && p.before !== p.after ? [{ src: p.before }] : [] };
+      media.sim = r.mine;
+      AH.draft = { toolId: tool.id, kind: isVideo ? "video" : "photo", media, name: r.mine ? "Your " + tool.title + " result" : "The example result" };
+      location.hash = "#/publish?tool=" + encodeURIComponent(tool.id) + "&from=result";
+    }
+    function shareTool() {
+      const kitPost = target && !AH.feedItem(target).mine ? "?recreate=" + encodeURIComponent(target) : "";
+      AH.share("#/t/" + encodeURIComponent(tool.id) + (post ? kitPost : ""), tool.title + " on AutoHDR");
     }
 
-    function bindMobar() {
-      mobarBtn.onclick = () => {
-        if (state.generated) { location.hash = "#/publish?tool=" + encodeURIComponent(tool.id); return; }
-        runGenerate();
-      };
-    }
+    bindStage();
+    drawSlots();
+    drawActions();
+    const sent = AH.handoff;
+    AH.handoff = null;
+    if (sent && sent.toolId === tool.id) place([sent.file]).then((added) => { if (added) generate(); });
 
-    renderSlots();
-    bindFollow(root);
-    bindStageMedia();
-    bindMobar();
-    genBtn.addEventListener("click", runGenerate);
-    refreshGenLabel();
-
-    // looks switcher
-    root.querySelectorAll("[data-look]").forEach((b) => {
-      b.addEventListener("click", () => {
-        state.variantIndex = Number(b.dataset.look);
-        root.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("active", x === b));
-        state.before = null; state.after = null;
-        renderStage();
-        if (state.generated) { /* variant switch keeps result */ }
-        refreshStage();
-      });
-    });
-
-    // post openers
-    root.querySelectorAll("[data-post]").forEach((el) => el.addEventListener("click", () => { location.hash = "#/post/" + encodeURIComponent(el.dataset.post); }));
-
-    // stage tools: like / save / share
-    const likeBtn = root.querySelector('[data-stage="like"]');
-    const saveBtn = root.querySelector('[data-stage="save"]');
-    const shareBtn = root.querySelector('[data-stage="share"]');
-    if (likeBtn && shareTarget) likeBtn.classList.toggle("on", !!AH.state.likes[shareTarget]);
-    if (saveBtn && shareTarget) saveBtn.classList.toggle("on", !!AH.state.saves[shareTarget]);
-    if (likeBtn) likeBtn.addEventListener("click", () => {
-      if (!shareTarget) return;
-      const on = AH.toggleLike(shareTarget); likeBtn.classList.toggle("on", on);
-    });
-    if (saveBtn) saveBtn.addEventListener("click", () => {
-      if (!shareTarget) { saveBtn.classList.toggle("on"); AH.toast("Saved", "check"); return; }
-      const on = AH.toggleSave(shareTarget); saveBtn.classList.toggle("on", on); AH.toast(on ? "Saved to your collection" : "Removed from saved", "check");
-    });
-    if (shareBtn) shareBtn.addEventListener("click", () => {
-      const url = location.href.split("#")[0] + "#/t/" + tool.id + (shareTarget ? "?recreate=" + shareTarget : "");
-      copyText(url).then(() => AH.toast("Link copied", "check"));
-    });
-    const shareBtn2 = root.querySelector("#shareBtn");
-    if (shareBtn2) shareBtn2.addEventListener("click", () => {
-      const url = location.href.split("#")[0] + "#/t/" + tool.id;
-      copyText(url).then(() => AH.toast("Link copied", "check"));
-    });
-    // follow chips
-    root.querySelectorAll("[data-follow-chip]").forEach((b) => b.addEventListener("click", () => {
-      const name = b.dataset.followChip; AH.toggleFollow(name);
-      b.classList.toggle("mint", !!AH.state.follows[name]);
-      AH.toast((AH.state.follows[name] ? "Following " : "Unfollowed ") + name, "users");
-      root.querySelectorAll('[data-follow="' + name.replace(/"/g, '\\"') + '"]').forEach((fb) => { const on = !!AH.state.follows[name]; fb.classList.toggle("on", on); fb.textContent = on ? "Following" : "Follow"; });
+    root.querySelectorAll("[data-look]").forEach((b) => b.addEventListener("click", async () => {
+      if (state.rendering) return;
+      state.look = Number(b.dataset.look);
+      root.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("active", x === b));
+      const r = state.result, look = state.look, p = pair();
+      if (r && r.photo) {
+        const url = await AH.previewLook(r.photo, p.before, p.after).catch(() => null);
+        if (!url || look !== state.look || !root.contains(stageHold)) return;
+        r.graded = url;
+      }
+      drawStage();
     }));
+    root.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", () => { location.hash = "#/post/" + encodeURIComponent(el.dataset.open); }));
+    const likeBtn = root.querySelector('[data-stage="like"]'), saveBtn = root.querySelector('[data-stage="save"]');
+    likeBtn.classList.toggle("on", !!AH.state.likes[target || tool.id]);
+    saveBtn.classList.toggle("on", !!AH.state.saves[target || tool.id]);
+    likeBtn.addEventListener("click", () => likeBtn.classList.toggle("on", AH.toggleLike(target || tool.id)));
+    saveBtn.addEventListener("click", () => { const on = AH.toggleSave(target || tool.id); saveBtn.classList.toggle("on", on); AH.toast(on ? "Saved" : "Removed from saved", "check"); });
+    root.querySelector('[data-stage="share"]').addEventListener("click", shareTool);
+    root.querySelector("[data-follow-name]").addEventListener("click", () => { const on = AH.toggleFollow(tool.creator); AH.toast((on ? "Following " : "Unfollowed ") + tool.creator, "users"); });
+  };
 
-    // tweak: for modules with only one output and no looks keep spacing clean
-    if (isTemplate) {
-      const needEl = root.querySelector(".shootslot .count");
-      if (needEl) needEl.textContent = state.template.userCount;
-    }
+  // Small card used by "Made with this tool" and the newcomer row.
+  AH.miniCardHTML = function (it) {
+    return '<button class="mw-card" type="button" data-open="' + esc(it.id) + '">' +
+      '<span class="mw-thumb">' + AH.lazyImg(AH.mediaThumb(it).src, it.title) + (it.kind === "video" ? '<span class="play-pip">' + icon("play", "sm") + "</span>" : "") + "</span>" +
+      '<span class="mw-meta">' + AH.avatarHTML(it.author) + "<span>" + esc(it.author) + '</span><span class="likes">' + icon("heart", "sm") + AH.fmtNum(AH.likesOf(it)) + "</span></span></button>";
   };
 
   function copyText(text) {

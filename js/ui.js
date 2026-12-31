@@ -64,14 +64,123 @@
 
   // ---------- toast ----------
   AH.toast = function (msg, icon) {
-    const host = document.getElementById("toasts");
+    const host = document.querySelector("dialog[open] .toasts") || document.getElementById("toasts");
     if (!host) return;
     const el = document.createElement("div");
     el.className = "toast";
-    el.innerHTML = AH.icon(icon || "sparkle", "sm") + "<span>" + msg + "</span>";
+    el.innerHTML = AH.icon(icon || "sparkle", "sm") + "<span>" + esc(msg) + "</span>";
     host.appendChild(el);
     setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 320); }, 2400);
     while (host.children.length > 3) host.firstChild.remove();
+  };
+
+  // ---------- visitor files ----------
+  const UNREADABLE = "Your browser can't open this file. Use a JPG, PNG or MP4 in this demo.";
+  const loadImg = (src) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(UNREADABLE));
+    img.src = src;
+  });
+  const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const toUrl = (c) => new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(URL.createObjectURL(b)) : reject(new Error(UNREADABLE))), "image/jpeg", 0.88));
+
+  // Photo: scaled to 1600px so 48 camera files stay light in memory and storage.
+  AH.readPhoto = async function (file) {
+    const raw = URL.createObjectURL(file);
+    try {
+      const img = await loadImg(raw);
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = canvasOf(Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return { kind: "photo", url: await toUrl(c), name: file.name };
+    } finally { URL.revokeObjectURL(raw); }
+  };
+  // Video: kept as is, plus its real length and a frame to use as the poster.
+  AH.readVideo = function (file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), v = document.createElement("video");
+      const out = { kind: "video", url, name: file.name, dur: 0, poster: "" };
+      let timer = null;
+      const done = () => { clearTimeout(timer); v.removeAttribute("src"); v.load(); resolve(out); };
+      timer = setTimeout(done, 5000);
+      v.muted = true; v.playsInline = true; v.preload = "auto";
+      v.onerror = () => { clearTimeout(timer); if (v.hasAttribute("src")) { URL.revokeObjectURL(url); reject(new Error(UNREADABLE)); } };
+      v.onloadeddata = () => { out.dur = isFinite(v.duration) ? v.duration : 0; v.currentTime = Math.min(0.5, out.dur / 2); };
+      v.onseeked = async () => {
+        v.onseeked = null;
+        const c = canvasOf(v.videoWidth, v.videoHeight);
+        try { c.getContext("2d").drawImage(v, 0, 0); out.poster = await toUrl(c); } catch (e) {}
+        done();
+      };
+      v.src = url;
+    });
+  };
+  AH.readFile = function (file) {
+    if (file.type.indexOf("video/") === 0) return AH.readVideo(file);
+    if (file.type.indexOf("audio/") === 0) return Promise.resolve({ kind: "audio", url: URL.createObjectURL(file), name: file.name });
+    return AH.readPhoto(file);
+  };
+  AH.dropZone = function (el, onFiles) {
+    let depth = 0;
+    const over = (on) => el.classList.toggle("over", on);
+    el.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; over(true); });
+    el.addEventListener("dragover", (e) => e.preventDefault());
+    el.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; over(false); } });
+    el.addEventListener("drop", (e) => { e.preventDefault(); depth = 0; over(false); if (e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files), e); });
+  };
+
+  // ---------- look preview ----------
+  // Estimates a tool's color on the visitor's photo by matching the tone curves between the tool's
+  // own before and after. It carries color and light only, so the UI always labels it a preview.
+  const curves = (img) => {
+    const c = canvasOf(160, 120), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, 160, 120);
+    const d = g.getImageData(0, 0, 160, 120).data, out = [];
+    for (let ch = 0; ch < 3; ch++) {
+      const h = new Float64Array(256);
+      for (let i = ch; i < d.length; i += 4) h[d[i]]++;
+      for (let i = 1; i < 256; i++) h[i] += h[i - 1];
+      out.push(h);
+    }
+    return out;
+  };
+  const matchLut = (from, to, mix) => {
+    const raw = new Float64Array(256);
+    for (let v = 0, w = 0; v < 256; v++) { while (w < 255 && to[w] < from[v]) w++; raw[v] = w; }
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) {
+      let sum = 0, n = 0;
+      for (let k = Math.max(0, v - 14); k <= Math.min(255, v + 14); k++) { sum += raw[k]; n++; }
+      lut[v] = v + (sum / n - v) * mix;
+    }
+    return lut;
+  };
+  AH.previewLook = async function (photoUrl, before, after) {
+    const img = await loadImg(photoUrl);
+    const c = canvasOf(img.naturalWidth, img.naturalHeight), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    let luts;
+    try {
+      const pair = before && before !== after;
+      const to = curves(await loadImg(after)), from = curves(pair ? await loadImg(before) : img);
+      luts = [0, 1, 2].map((ch) => matchLut(from[ch], to[ch], pair ? 0.9 : 0.5));
+    } catch (e) { // opened from disk: the example's pixels cannot be read, so use a gentle contrast curve
+      const s = new Uint8ClampedArray(256);
+      for (let v = 0; v < 256; v++) s[v] = v + 14 * Math.sin((v / 255 - 0.25) * Math.PI);
+      luts = [s, s, s];
+    }
+    const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
+    for (let i = 0; i < d.length; i += 4) { d[i] = luts[0][d[i]]; d[i + 1] = luts[1][d[i + 1]]; d[i + 2] = luts[2][d[i + 2]]; }
+    g.putImageData(px, 0, 0);
+    return toUrl(c);
+  };
+
+  // ---------- share ----------
+  AH.share = function (hash, title, copied) {
+    const url = location.href.split("#")[0] + hash;
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) { navigator.share({ title, url }).catch(() => {}); return; }
+    AH.copyText(url).then(() => AH.toast(copied || "Link copied", "check"));
   };
 
   // ---------- bottom sheet ----------
@@ -132,15 +241,15 @@
       cmp.style.setProperty("--pos", p + "%");
       cmp.setAttribute("aria-valuenow", Math.round(p));
     };
-    let dragging = false;
+    let dragging = false, moved = false;
     const fromEvent = (e) => {
       const r = cmp.getBoundingClientRect();
       const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
       return (x / r.width) * 100;
     };
-    const down = (e) => { dragging = true; set(fromEvent(e)); if (cmp.setPointerCapture && e.pointerId != null) { try { cmp.setPointerCapture(e.pointerId); } catch (err) {} } };
-    const move = (e) => { if (dragging) set(fromEvent(e)); };
-    const up = () => { dragging = false; };
+    const down = (e) => { cancelAnimationFrame(animId); dragging = true; moved = false; if (e.pointerType !== "touch") set(fromEvent(e)); if (cmp.setPointerCapture && e.pointerId != null) { try { cmp.setPointerCapture(e.pointerId); } catch (err) {} } };
+    const move = (e) => { if (dragging) { moved = true; set(fromEvent(e)); } };
+    const up = (e) => { if (dragging && !moved && e.type === "pointerup") set(fromEvent(e)); dragging = false; };
     cmp.addEventListener("pointerdown", down);
     cmp.addEventListener("pointermove", move);
     cmp.addEventListener("pointerup", up);
@@ -154,7 +263,8 @@
     });
     let animId = null;
     const animateTo = (from, to, dur) => {
-      if (animId) cancelAnimationFrame(animId);
+      cancelAnimationFrame(animId);
+      if (AH.still()) return set(to);
       const t0 = performance.now();
       const step = (t) => {
         const k = Math.min(1, (t - t0) / (dur || 900));
@@ -164,7 +274,8 @@
       };
       animId = requestAnimationFrame(step);
     };
-    if (opts.animate) { set(100); setTimeout(() => animateTo(100, opts.startPos == null ? 50 : opts.startPos, 1000), 120); }
+    // opens on the finished picture, the one on the card that was tapped, then the original slides in
+    if (opts.animate) { const to = opts.startPos == null ? 50 : opts.startPos; set(AH.still() ? to : 0); setTimeout(() => { if (!dragging && !moved) animateTo(0, to, 1000); }, 260); }
     if (opts.startPos != null && !opts.animate) set(opts.startPos);
     return { set, animateTo, el: cmp };
   };
@@ -182,19 +293,20 @@
         const inp = inputs[idx] || {};
         const pct = Math.max(6, ((e - s) / total) * 100);
         const thumb = inp.poster || inp.src || "";
-        return '<button class="fseg" data-seg="' + i + '" data-input="' + idx + '" style="flex:1 1 ' + pct + '%;min-width:46px;background-image:url(\'' + esc(thumb) + '\')" aria-label="Shot ' + (idx + 1) + ' at ' + AH.fmtDur(s) + '">' +
-          '<span class="n">' + (idx + 1) + "</span><span class=\"t\">" + AH.fmtDur(s) + "</span></button>";
+        return '<button class="fseg" data-seg="' + i + '" data-input="' + idx + '" style="flex:1 1 ' + pct + '%;min-width:46px;background-image:url(\'' + esc(thumb) + '\')" aria-label="Shot ' + (idx + 1) + ' at ' + AH.fmtCue(s, total) + '">' +
+          '<span class="n">' + (idx + 1) + "</span><span class=\"t\">" + AH.fmtCue(s, total) + "</span></button>";
       }).join("") + "</div>";
     }
     return '<div class="player" data-player>' +
       '<div class="pbg" aria-hidden="true" style="background-image:url(\'' + esc(o.poster || "") + '\')"></div>' +
       '<video src="' + esc(o.src) + '" poster="' + esc(o.poster || "") + '" playsinline loop muted preload="metadata"></video>' +
+      (o.own ? '<span class="pown" hidden><img alt=""></span>' : "") +
       '<button class="bigplay" type="button" aria-label="Play"><span>' + AH.icon("play") + "</span></button>" +
       '<div class="pbar">' +
       '<button class="pbtn pp" type="button" aria-label="Play or pause">' + AH.icon("play", "sm") + "</button>" +
       '<span class="ptime">0:00 / ' + AH.fmtDur(dur) + "</span>" +
       '<div class="pprog" data-prog><i></i></div>' +
-      '<button class="pbtn psnd" type="button" aria-label="Toggle sound">' + AH.icon("mute", "sm") + "</button>" +
+      '<button class="pbtn psnd" type="button" aria-label="Turn sound on">' + AH.icon("mute", "sm") + "<span>Sound</span></button>" +
       "</div></div>" + strip;
   };
 
@@ -215,6 +327,36 @@
     const dur = opts.duration || (tl ? tl[tl.length - 1][2] : 0);
     let activeInput = -1;
 
+    // Visitor photos play over the example, one per cut. Tools without published cut times get even cuts.
+    const own = opts.own && opts.own.some(Boolean) ? opts.own : null;
+    const ownEl = player.querySelector(".pown");
+    const audio = opts.audio ? new Audio(opts.audio) : null;
+    if (audio) audio.loop = true;
+    let cut = null;
+    const paintOwn = (t) => {
+      if (!own || !ownEl) return;
+      const total = video.duration || dur || 1;
+      let k, url;
+      if (tl) {
+        k = tl.findIndex((s) => s[1] <= t && t < s[2]);
+        if (k < 0) k = t < tl[0][1] ? 0 : tl.length - 1;
+        url = own[tl[k][0]];
+      } else {
+        const n = Math.max(own.length, Math.round(total / 2.2));
+        k = Math.min(n - 1, Math.floor((t / total) * n));
+        url = own[k % own.length];
+      }
+      if (k === cut) return;
+      cut = k;
+      ownEl.hidden = !url;
+      if (!url) return;
+      const img = ownEl.firstChild;
+      img.src = url;
+      img.className = "";
+      void img.offsetWidth; // restart the move for the new cut
+      img.className = "mv" + (k % 3);
+    };
+
     const markActive = (inputIdx) => {
       if (inputIdx === activeInput) return;
       activeInput = inputIdx;
@@ -233,6 +375,7 @@
         }
         markActive(idx);
       }
+      paintOwn(t);
       if (!video.paused && !video.ended) raf = requestAnimationFrame(frame);
     };
     let raf = null;
@@ -242,23 +385,28 @@
       player.classList.toggle("playing", on);
       pp.innerHTML = '<span class="ic sm">' + S + (on ? ICONS.pause : ICONS.play) + "</svg></span>";
     };
-    const play = () => {
-      video.muted = false;
-      snd.innerHTML = AH.icon("volume", "sm");
-      video.play().then(() => { setPlaying(true); startLoop(); }).catch(() => {
-        video.muted = true; video.play().then(() => { setPlaying(true); startLoop(); });
-      });
+    const setSound = (on) => {
+      video.muted = !on || !!audio;
+      if (audio) audio.muted = !on;
+      snd.classList.toggle("off", !on);
+      snd.setAttribute("aria-label", on ? "Turn sound off" : "Turn sound on");
+      snd.innerHTML = AH.icon(on ? "volume" : "mute", "sm") + (on ? "" : "<span>Sound</span>");
     };
-    const toggle = () => { if (video.paused) play(); else { video.pause(); setPlaying(false); } };
+    const start = () => video.play().then(() => { setPlaying(true); startLoop(); });
+    // A tap on play turns sound on. Browsers that refuse get a muted start instead.
+    const play = () => { setSound(true); start().catch(() => { setSound(false); start().catch(() => {}); }); };
+    const autoplay = () => { setSound(false); start().catch(() => {}); };
+    const resume = () => { start().catch(() => {}); };
+    const toggle = () => { if (video.paused) (played ? resume() : play()); else { video.pause(); setPlaying(false); } };
+    let played = false;
     big.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); play(); });
     pp.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
     snd.addEventListener("click", (e) => {
       e.stopPropagation();
-      video.muted = !video.muted;
-      snd.innerHTML = AH.icon(video.muted ? "mute" : "volume", "sm");
+      setSound(snd.classList.contains("off"));
     });
-    video.addEventListener("play", () => { setPlaying(true); startLoop(); });
-    video.addEventListener("pause", () => setPlaying(false));
+    video.addEventListener("play", () => { played = true; setPlaying(true); startLoop(); if (audio) { audio.currentTime = video.currentTime % (audio.duration || Infinity) || 0; audio.play().catch(() => {}); } });
+    video.addEventListener("pause", () => { setPlaying(false); if (audio) audio.pause(); });
     video.addEventListener("loadedmetadata", () => {
       if (video.videoHeight > video.videoWidth && video.videoWidth > 0) player.classList.add("vertical");
       if (opts.onMeta) opts.onMeta(video);
@@ -287,12 +435,23 @@
     });
     player.addEventListener("click", (e) => {
       if (e.target.closest(".pbar")) return;
-      if (video.paused) play(); else { video.pause(); setPlaying(false); }
+      toggle();
     });
+    setSound(false);
     frame();
+    // Pause once scrolled away, pick up again on return.
+    if ("IntersectionObserver" in window) {
+      let away = false;
+      new IntersectionObserver((entries, io) => {
+        if (!video.isConnected) { io.disconnect(); return; }
+        const seen = entries[entries.length - 1].isIntersecting;
+        if (!seen && !video.paused) { away = true; video.pause(); }
+        else if (seen && away) { away = false; resume(); }
+      }, { threshold: 0.15 }).observe(player);
+    }
 
     const api = {
-      video, play,
+      video, play, autoplay,
       pause: () => video.pause(),
       seekToInput: (inputIdx) => {
         if (!tl) { video.currentTime = 0; frame(); return; }
@@ -308,7 +467,7 @@
       },
       reset: () => { video.pause(); video.currentTime = 0; setPlaying(false); activeInput = -1; markActive(tl && tl.length ? tl[0][0] : -1); frame(); },
     };
-    if (opts.onReady) opts.onReady(api);
+    if (opts.autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) autoplay();
     return api;
   };
 

@@ -10,10 +10,10 @@
   AH.DEMO_NOW = DEMO_NOW;
 
   // ---------- storage ----------
-  const KEY = "ah_proto_v1";
+  const KEY = "ah_proto_v2";
   const DEFAULTS = {
     likes: {}, saves: {}, ratings: {}, follows: {}, generates: {},
-    myPosts: [], xp: 180, streak: 3,
+    myPosts: [], xp: 0, streak: 0, lastDay: "", challengeDay: "",
   };
   let state;
   try { state = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
@@ -52,26 +52,99 @@
     return state.xp;
   };
   AH.markGenerated = function (toolId) {
-    if (!state.generates[toolId]) {
-      state.generates[toolId] = 1;
-      state.xp += 10;
-      save();
-      return true;
-    }
-    return false;
-  };
-  AH.addMyPost = function (post) {
-    post.mine = true;
-    post.author = "You";
-    post.publishedAt = new Date(DEMO_NOW).toISOString();
-    post.id = "my-" + Date.now().toString(36);
-    post.likes = 0;
-    post.rating = 5;
-    post.ratingCount = 1;
-    state.myPosts.unshift(post);
-    state.xp += 25;
+    touchDay();
+    const first = !state.generates[toolId];
+    if (first) { state.generates[toolId] = 1; state.xp += 10; }
     save();
-    return post;
+    return first;
+  };
+
+  // ---------- streak: consecutive real days with a render or a post ----------
+  function dayKey(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + (offset || 0));
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+  function touchDay() {
+    if (state.lastDay === dayKey()) return;
+    state.streak = state.lastDay === dayKey(-1) ? state.streak + 1 : 1;
+    state.lastDay = dayKey();
+  }
+  AH.streak = function () {
+    return state.lastDay === dayKey() || state.lastDay === dayKey(-1) ? state.streak : 0;
+  };
+
+  // ---------- uploaded files: kept in IndexedDB so posts survive a reload ----------
+  // Saved posts hold "idb:<key>" references. `mine` is the same list with live object URLs.
+  const fileUrls = {};
+  let mine = [];
+  function idb(mode, run) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open("ah_proto_files", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("files");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction("files", mode), rq = run(tx.objectStore("files"));
+        tx.oncomplete = () => { db.close(); resolve(rq.result); };
+        tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  function refreshMine() {
+    mine = state.myPosts.map((p) => {
+      let missing = false;
+      const live = JSON.parse(JSON.stringify(p), (k, v) => {
+        if (typeof v !== "string" || v.indexOf("idb:") !== 0) return v;
+        if (!fileUrls[v.slice(4)]) missing = true;
+        return fileUrls[v.slice(4)] || "";
+      });
+      return missing ? null : live;
+    }).filter(Boolean);
+  }
+  AH.ready = (function () {
+    const keys = Array.from(new Set(JSON.stringify(state.myPosts).match(/idb:[\w-]+/g) || [])).map((k) => k.slice(4));
+    if (!keys.length) { refreshMine(); return Promise.resolve(); }
+    const load = Promise.all(keys.map((k) => idb("readonly", (s) => s.get(k))
+      .then((b) => { if (b) fileUrls[k] = URL.createObjectURL(b); }).catch(() => {})));
+    return Promise.race([load, new Promise((r) => setTimeout(r, 2500))]).then(refreshMine);
+  })();
+  async function storeFiles(post) {
+    const urls = new Set();
+    JSON.stringify(post, (k, v) => { if (typeof v === "string" && v.indexOf("blob:") === 0) urls.add(v); return v; });
+    const ref = {};
+    let kept = true, n = 0;
+    for (const url of urls) {
+      const key = post.id + "-" + n++;
+      ref[url] = "idb:" + key;
+      fileUrls[key] = url;
+      try { const blob = await (await fetch(url)).blob(); await idb("readwrite", (s) => s.put(blob, key)); }
+      catch (e) { kept = false; }
+    }
+    return { kept, saved: JSON.parse(JSON.stringify(post), (k, v) => (typeof v === "string" && ref[v]) || v) };
+  }
+
+  // ---------- tonight's challenge ----------
+  const DUSK = /twilight|golden|sunset|blue hour/i;
+  AH.challenge = {
+    title: "Golden hour exteriors", xp: 30,
+    has: (toolId) => { const t = AH.tool(toolId); return !!t && (t.kind === "photo" || t.kind === "models") && DUSK.test([t.title].concat(t.categories || []).join(" ")); },
+    done: () => state.challengeDay === dayKey(),
+  };
+  AH.addMyPost = async function (post) {
+    Object.assign(post, {
+      mine: true, author: "You", id: "my-" + Date.now().toString(36),
+      publishedAt: new Date(DEMO_NOW).toISOString(), likes: 0, rating: 0, ratingCount: 0,
+    });
+    const files = await storeFiles(post);
+    const entered = AH.challenge.has(post.toolId) && !AH.challenge.done();
+    const xp = 25 + (entered ? AH.challenge.xp : 0);
+    if (entered) state.challengeDay = dayKey();
+    touchDay();
+    state.myPosts.unshift(files.saved);
+    state.xp += xp;
+    refreshMine();
+    save();
+    return { xp, entered, kept: files.kept };
   };
 
   // ---------- utils ----------
@@ -87,6 +160,10 @@
     sec = Number(sec) || 0;
     const s = Math.floor(sec % 60), m = Math.floor(sec / 60);
     return m + ":" + String(s).padStart(2, "0");
+  };
+  // Cut times. Whole seconds repeat on short clips, so anything under 90 seconds shows tenths.
+  AH.fmtCue = function (sec, total) {
+    return total && total >= 90 ? AH.fmtDur(sec) : (Math.round((Number(sec) || 0) * 10) / 10).toFixed(1) + "s";
   };
   AH.fmtSec = function (sec) {
     sec = Number(sec) || 0;
@@ -114,6 +191,7 @@
     return 150 + (h % 120); // teal to blue range, on brand
   };
   AH.initials = function (name) {
+    if (name === "You") return "You";
     const parts = String(name || "?").trim().split(/\s+/).slice(0, 2);
     return parts.map((p) => p[0] || "").join("").toUpperCase() || "?";
   };
@@ -145,26 +223,28 @@
   AH.toolsList = TOOLS;
 
   AH.feedAll = function () {
-    return state.myPosts.concat(FEED);
+    return mine.concat(FEED);
   };
   const baseFeedMap = {};
   FEED.forEach((f) => { baseFeedMap[f.id] = f; });
   AH.feedItem = function (id) {
-    const mine = state.myPosts.find((p) => p.id === id);
-    return mine || baseFeedMap[id] || null;
+    return mine.find((p) => p.id === id) || baseFeedMap[id] || null;
   };
   AH.tool = function (id) { return toolMap[id] || null; };
   AH.toolHref = function (id, q) { return "#/t/" + encodeURIComponent(id) + (q || ""); };
 
   AH.likesOf = function (item) { return (item.likes || 0) + (state.likes[item.id] ? 1 : 0); };
   AH.ratingOf = function (item) {
-    const mine = state.ratings[item.id];
-    const c = item.ratingCount || 10;
-    const base = item.rating || 4.5;
-    if (!mine) return base;
-    return Math.round(((base * c + mine) / (c + 1)) * 100) / 100;
+    const stars = state.ratings[item.id];
+    const c = baseCount(item);
+    const base = c ? item.rating || 4.5 : 0;
+    if (!stars) return base;
+    return Math.round(((base * c + stars) / (c + 1)) * 100) / 100;
   };
-  AH.ratingCountOf = function (item) { return (item.ratingCount || 10) + (state.ratings[item.id] ? 1 : 0); };
+  // A visitor's own post starts with no ratings. Kit posts without a count get a sample one.
+  function baseCount(item) { return item.mine ? item.ratingCount || 0 : item.ratingCount || 10; }
+  AH.ratingCountOf = function (item) { return baseCount(item) + (state.ratings[item.id] ? 1 : 0); };
+  AH.ratingText = function (item) { return AH.ratingCountOf(item) ? AH.ratingOf(item).toFixed(1) : "No ratings yet"; };
   AH.scoreOf = function (item) { return AH.likesOf(item) + AH.ratingOf(item) * 10; };
 
   // windows relative to the demo clock
@@ -195,6 +275,7 @@
       if (opts.time && opts.time !== "all" && !AH.inWindow(it, opts.time)) return false;
       if (opts.rating && opts.rating !== "any" && AH.ratingOf(it) < Number(opts.rating)) return false;
       if (opts.fresh && !(DEMO_NOW - new Date(it.publishedAt).getTime() <= 86400000)) return false;
+      if (opts.challenge && !AH.challenge.has(it.toolId)) return false;
       if (q) {
         const t = toolMap[it.toolId];
         const hay = [it.title, it.author, t ? t.title : "", t ? t.creator : ""].join(" ").toLowerCase();
@@ -216,20 +297,35 @@
     for (const it of items) {
       if (!it.author) continue;
       let c = m.get(it.author);
-      if (!c) { c = { name: it.author, posts: 0, likes: 0, ratingSum: 0, points: 0, top: null }; m.set(it.author, c); }
+      if (!c) { c = { name: it.author, posts: 0, likes: 0, ratingSum: 0, rated: 0, points: 0, top: null }; m.set(it.author, c); }
       c.posts += 1;
       c.likes += AH.likesOf(it);
       c.ratingSum += AH.ratingOf(it);
+      if (AH.ratingCountOf(it)) c.rated += 1;
       c.points += AH.scoreOf(it);
       if (!c.top || AH.scoreOf(it) > AH.scoreOf(c.top)) c.top = it;
     }
     const arr = Array.from(m.values());
-    arr.forEach((c) => { c.avg = c.ratingSum / c.posts; c.points = Math.round(c.points); });
+    arr.forEach((c) => { c.avg = c.rated ? c.ratingSum / c.rated : 0; c.points = Math.round(c.points); });
     arr.sort((a, b) => b.points - a.points);
     arr.forEach((c, i) => { c.rank = i + 1; });
     return arr;
   }
   AH.creatorTable = creatorTable;
+
+  // ---------- newcomers: photographers with 3 posts or fewer ----------
+  let counts = null, countedMine = -1;
+  AH.isNewcomer = function (name) {
+    if (countedMine !== mine.length) {
+      counts = {};
+      AH.feedAll().forEach((it) => { counts[it.author] = (counts[it.author] || 0) + 1; });
+      countedMine = mine.length;
+    }
+    return counts[name] > 0 && counts[name] <= 3;
+  };
+  AH.newcomerPosts = function () {
+    return AH.filterFeed({ sort: "new" }).filter((it) => AH.isNewcomer(it.author));
+  };
 
   AH.leaderboard = function (range) {
     const items = AH.feedAll().filter((it) => AH.inWindow(it, range));
@@ -321,24 +417,21 @@
     return { items, points: table.points, likes: table.likes, posts: table.posts, avg: table.avg, rank, level: AH.levelOfPoints(table.points) };
   };
 
-  // countdown to the weekly reset: Monday 08:00 UTC (Sunday 11:59 PM PT)
-  AH.nextReset = function () {
-    const d = new Date(DEMO_NOW);
-    const day = d.getUTCDay(); // 0 Sun ... 6 Sat
-    const daysToMon = ((8 - day) % 7) || 7;
-    const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8, 0, 0);
-    let next = base + daysToMon * 86400000;
-    if (next <= DEMO_NOW) next += 7 * 86400000;
-    return next;
+  // Countdowns use the visitor's real clock. "week" ends Sunday 11:59 PM Pacific, "day" at local midnight.
+  AH.countdown = function (kind) {
+    const now = Date.now(), d = new Date(now);
+    let end;
+    if (kind === "day") end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    else {
+      end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + ((8 - d.getUTCDay()) % 7), 8);
+      // 08:00 UTC is midnight Pacific in winter and 1 AM in summer
+      end -= Number(new Date(end).toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" })) * 3600000;
+      if (end <= now) end += 7 * 86400000;
+    }
+    const s = Math.max(0, Math.floor((end - now) / 1000)), days = Math.floor(s / 86400);
+    return (days ? days + "d " : "") + Math.floor((s % 86400) / 3600) + "h " + Math.floor((s % 3600) / 60) + "m " + (s % 60) + "s";
   };
-  AH.countdown = function () {
-    let ms = AH.nextReset() - DEMO_NOW;
-    if (ms < 0) ms = 0;
-    const d = Math.floor(ms / 86400000);
-    const h = Math.floor((ms % 86400000) / 3600000);
-    const m = Math.floor((ms % 3600000) / 60000);
-    return { d, h, m, text: (d ? d + "d " : "") + h + "h " + m + "m" };
-  };
+  AH.cdHTML = function (kind) { return '<span class="cd" data-cd="' + kind + '">' + AH.countdown(kind) + "</span>"; };
 
   // ---------- media helpers ----------
   AH.mediaOf = function (item) {
@@ -349,6 +442,7 @@
       return {
         kind: "video", src: m.src, poster: m.poster || "", duration: m.dur || 0,
         timeline: m.tl || null, inputs: m.inputs || [], outs: m.outs || null,
+        own: m.own || null, audio: m.audio || null,
       };
     }
     return {

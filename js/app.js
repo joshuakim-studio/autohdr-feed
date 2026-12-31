@@ -12,7 +12,7 @@
   AH.directPost = false;
 
   const FOOTER =
-    '<footer class="foot"><span>AutoHDR UI/UX bounty prototype · Demo data from the official starter kit · No sign-in, files stay in your browser.</span>' +
+    '<footer class="foot"><span>AutoHDR UI/UX bounty prototype · Demo data from the official starter kit · No sign-in, files stay in your browser.<a class="fcredit" href="#/notes">Prototype by Joshua Kim</a></span>' +
     '<span class="flinks"><a href="#/">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaders</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
 
   function setActiveNav(name) {
@@ -24,9 +24,7 @@
 
   function updateHeader() {
     const s = document.getElementById("streakN");
-    const c = document.getElementById("creditN");
-    if (s) s.textContent = AH.state.streak;
-    if (c) c.textContent = (1250 - Object.keys(AH.state.generates).length * 2).toLocaleString("en-US");
+    if (s) { s.textContent = AH.streak(); s.parentNode.hidden = !AH.streak(); }
     const b = document.getElementById("hdrBack");
     const inSub = document.body.classList.contains("is-tool") || currentViewHash && /^#\/(post|publish|u|t)\b/.test(currentViewHash);
     if (b) { b.hidden = !inSub; b.classList.toggle("visible", !!inSub); }
@@ -37,6 +35,7 @@
     const path = seg[0] || "";
     document.body.classList.toggle("is-tool", path === "t");
     document.body.classList.remove("is-post");
+    AH.postOrder = null;
     let title = "AutoHDR · Create";
     if (path === "t" && seg[1]) {
       const t = AH.tool(decodeURIComponent(seg[1]));
@@ -71,13 +70,25 @@
     if (!root.querySelector(".foot")) root.insertAdjacentHTML("beforeend", FOOTER);
     AH.hydrateIcons(root);
     AH.hydrateLazy(root);
-    const v = root.querySelector(".view");
-    if (v) v.remove(); // views animate via main > * not wrapped; noop guard
     currentViewHash = hash;
     document.title = title;
     updateHeader();
   }
 
+  // The page behind a post is not re-rendered on close, so carry likes, saves and stars over to its cards.
+  function syncCards() {
+    root.querySelectorAll("[data-like]").forEach((b) => { b.classList.toggle("on", !!AH.state.likes[b.dataset.like]); b.querySelector("span:last-child").textContent = AH.fmtNum(AH.likesOf(AH.feedItem(b.dataset.like))); });
+    root.querySelectorAll("[data-save]").forEach((b) => b.classList.toggle("on", !!AH.state.saves[b.dataset.save]));
+    root.querySelectorAll("[data-rated]").forEach((el) => { const it = AH.feedItem(el.dataset.rated), n = AH.ratingCountOf(it); if (n) el.innerHTML = AH.ratingOf(it).toFixed(1) + " <em>(" + n + ")</em>"; });
+  }
+
+  // Depth is stored on each history entry, so Back never leaves the site for someone who landed from an ad.
+  let depth = 0;
+  function trackDepth() {
+    const s = history.state;
+    if (s && s.depth != null) depth = s.depth;
+    else history.replaceState({ depth: ++depth }, "");
+  }
   function onRoute() {
     const h = location.hash || "#/";
     const seg = h.slice(1).split("?")[0].split("/").filter(Boolean);
@@ -109,13 +120,20 @@
       document.body.classList.remove("noscroll", "is-post");
       if (returnedToBg) {
         currentViewHash = h;
-        window.scrollTo(0, prevScroll);
+        syncCards();
+        updateHeader();
+        window.scrollTo({ top: prevScroll, behavior: "instant" });
         isInitial = false;
         return;
       }
     }
     renderMain(h);
-    window.scrollTo(0, 0);
+    const list = /^#\/\?/.test(h) && root.querySelector(".browse");
+    if (!list) window.scrollTo({ top: 0, behavior: "instant" });
+    else { // a filtered list opens at the list, and stays put when it is already in view
+      const y = list.getBoundingClientRect().top;
+      if (y < 50 || y > innerHeight * 0.55) list.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     isInitial = false;
   }
 
@@ -124,17 +142,46 @@
   if (backBtn) {
     backBtn.innerHTML = AH.icon("arrowLeft");
     backBtn.addEventListener("click", () => {
-      if (history.length > 1 && !AH.directPost) history.back();
+      if (depth > 0) history.back();
       else location.hash = "#/";
     });
   }
 
-  window.addEventListener("hashchange", onRoute);
+  // A tapped picture grows into the page it opens. Browsers without view transitions just change page.
+  let tapped = null;
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest(".tcard-media, [data-open]");
+    tapped = card && card.querySelector(".fimg, .spot-bg, img");
+    setTimeout(() => { tapped = null; }, 300);
+  }, true);
+  function go() {
+    const from = tapped;
+    tapped = null;
+    if (!from || !from.isConnected || !document.startViewTransition || document.hidden || AH.still()) return onRoute();
+    const html = document.documentElement;
+    let to = null;
+    from.style.viewTransitionName = "shot";
+    const vt = document.startViewTransition(async () => {
+      from.style.viewTransitionName = "";
+      html.classList.add("morphing");
+      onRoute();
+      to = document.querySelector("#modal-root .cmp, #modal-root .cmp-solo, #modal-root .player, #stage .cmp, #stage .cmp-solo, #stage .player");
+      if (!to) return;
+      to.style.viewTransitionName = "shot";
+      const img = to.querySelector(".cmp-after, .cmp-img");
+      if (img) await Promise.race([img.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 250))]);
+    });
+    vt.ready.catch(() => {});
+    vt.updateCallbackDone.catch(() => {});
+    vt.finished.catch(() => {}).then(() => { html.classList.remove("morphing"); if (to) to.style.viewTransitionName = ""; });
+  }
+  window.addEventListener("hashchange", () => { trackDepth(); go(); });
   window.addEventListener("ah:state", updateHeader);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && modalRoot.innerHTML) {
-      if (AH.closePost) AH.closePost();
-    }
+    if (!modalRoot.innerHTML || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Escape" && AH.closePost) AH.closePost();
+    if (e.key === "ArrowRight" && AH.stepPost) AH.stepPost(1);
+    if (e.key === "ArrowLeft" && AH.stepPost) AH.stepPost(-1);
   });
 
   // fill static [data-ic] placeholders in the shell
@@ -143,6 +190,8 @@
     if (!el.innerHTML.trim()) el.innerHTML = AH.icon(el.dataset.ic).replace(/^<span[^>]*>/, "").replace(/<\/span>$/, "");
   });
   updateHeader();
-  if (!location.hash) location.hash = "#/";
-  onRoute();
+  setInterval(() => document.querySelectorAll("[data-cd]").forEach((el) => { el.textContent = AH.countdown(el.dataset.cd); }), 1000);
+  if (history.state && history.state.depth != null) depth = history.state.depth;
+  else history.replaceState({ depth: 0 }, "", location.hash || "#/");
+  AH.ready.then(onRoute);
 })();

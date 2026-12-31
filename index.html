@@ -9,10 +9,9 @@
   <meta name="description" content="Try the best real estate photographers' photo and video tools with one click, then share your results on the AutoHDR live feed.">
   <meta property="og:title" content="AutoHDR · Create and Live Feed">
   <meta property="og:description" content="One-click photo and video tools from the world's best real estate photographers.">
-  <meta property="og:image" content="brand/hero.jpg">
+  <meta property="og:image" content="https://joshuakim-studio.github.io/autohdr-feed/brand/hero.jpg">
   <link rel="icon" href="brand/autohdr.svg" type="image/svg+xml">
   <link rel="preload" href="brand/geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="brand/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -35,10 +34,9 @@
         <a href="#/notes" data-nav="notes">Design Notes</a>
       </nav>
       <div class="hdr-right">
-        <span class="pill streak" id="hdrStreak" title="Daily streak"><span data-ic="flame"></span><b id="streakN">3</b></span>
-        <span class="pill credits" id="hdrCredits" title="Demo credits"><span data-ic="gem"></span><b id="creditN">1,250</b></span>
+        <span class="pill streak" id="hdrStreak" title="Daily streak" hidden><span data-ic="flame"></span><b id="streakN">0</b></span>
         <a class="btn white sm hdr-publish" href="#/publish"><span class="ic" data-ic="plus"></span><span>Publish</span></a>
-        <a class="avatar me" href="#/u/You" aria-label="Your profile">JK</a>
+        <a class="avatar me" href="#/u/You" aria-label="Your profile">You</a>
       </div>
     </div>
   </header>
@@ -61,6 +59,7 @@
   <script src="data/meta.js" defer></script>
   <script src="js/core.js" defer></script>
   <script src="js/ui.js" defer></script>
+  <script src="js/bits.js" defer></script>
   <script src="js/views-create.js" defer></script>
   <script src="js/views-social.js" defer></script>
   <script src="js/app.js" defer></script>
