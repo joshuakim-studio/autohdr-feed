@@ -7,6 +7,60 @@
 
   const KIND_BADGE = { photo: "Photo", video: "Video", shoot: "Shoot" };
 
+  // Client-facing specialty tags, derived only from the dataset categories of a creator's
+  // real posts and tools. Subject tags (Twilight, Interiors, Video tours) beat style tags
+  // (Cinematic) so a client sees what kind of work the creator actually makes.
+  const SPEC_RULES = [
+    [/^(twilight|day to night)$/i, "Twilight"],
+    [/^golden hour$/i, "Golden hour"],
+    [/^(exterior|architecture|luxury homes|basic homes|coastal|construction)$/i, "Exteriors"],
+    [/^interior$/i, "Interiors"],
+    [/^(people|actors|lifestyle)$/i, "Lifestyle"],
+    [/^cars$/i, "Cars"],
+    [/^trendy reels$/i, "Reels"],
+    [/^(dynamic workflow|video input|transitions|speed ramps|tracking|push in|parallax|slider|tilt up|gimbal|arrival|storyboard|loop|timelapse|composite|audio|audio input|six photos|weather|curve)$/i, "Video tours"],
+    [/^(cinematic|cinematic grade|creative|black & white|natural light|moody)$/i, "Cinematic"],
+  ];
+  function specTags(name, range, builder) {
+    const counts = new Map();
+    const kinds = { video: 0, photo: 0 };
+    AH.feedAll().forEach((it) => {
+      const t = it.toolId ? AH.tool(it.toolId) : null;
+      const mine = it.author === name || (t && t.creator === name);
+      if (!mine || !t) return;
+      const w = AH.inWindow(it, range) ? 2 : 1;
+      if (t.kind === "video" || t.kind === "templates") kinds.video += w; else kinds.photo += w;
+      (t.categories || []).forEach((c) => {
+        for (const pair of SPEC_RULES) {
+          if (pair[0].test(String(c).trim())) { counts.set(pair[1], (counts.get(pair[1]) || 0) + w); break; }
+        }
+      });
+    });
+    const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((e) => e[0]);
+    const subject = ranked.filter((x) => x !== "Cinematic");
+    const tags = subject.length ? subject : ranked;
+    const kindTag = kinds.video > kinds.photo ? "Video tours" : (kinds.video + kinds.photo ? "HDR photos" : "");
+    if (builder) return (["Tool builder"].concat(tags[0] ? [tags[0]] : (kindTag ? [kindTag] : []))).slice(0, 2);
+    if (!tags.length) return kindTag ? [kindTag] : [];
+    return tags.slice(0, 2);
+  }
+
+  // Prototype inquiry dialog. It never sends a message and invents no contact details.
+  function openInquiry(name) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "moment inquire";
+    dlg.setAttribute("aria-label", "Request a shoot (demo)");
+    dlg.innerHTML = '<div class="inq-ic">' + icon("sparkle") + "</div>" +
+      "<h2>Request a shoot <span>(demo)</span></h2>" +
+      '<p class="inq-lead">Prototype preview: no message was sent and no contact details are stored.</p>' +
+      "<p>In the live product this would open a short brief for <b>" + esc(name) + "</b>: the location, the date, and the rooms or exterior shots you need.</p>" +
+      '<div class="mo-act"><button class="btn primary" type="button" data-close>Got it</button></div>';
+    document.body.appendChild(dlg);
+    dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
+    dlg.addEventListener("close", () => dlg.remove());
+    dlg.showModal();
+  }
+
   // ---------------------------------------------------------------- feed card
   function fcardHTML(it, opts) {
     opts = opts || {};
@@ -493,10 +547,16 @@
         ? c.posts + " uses · " + AH.fmtNum(c.likes) + " likes · " + avgShort(c)
         : AH.fmtNum(c.likes) + " likes · " + avgShort(c);
       const smp = sampleList(c.name);
+      const builder = s.isTool && toolNames.has(c.name);
+      const tags = specTags(c.name, range, builder);
       return '<article class="lspot-card">' +
-        '<div class="lspot-main">' +
+        '<div class="lspot-top">' +
         '<span class="lspot-role ' + cls + '">' + icon(ico, "sm") + role + "</span>" +
+        '<a class="lspot-cta" href="#/u/' + encodeURIComponent(c.name) + '" aria-label="View profile: ' + esc(c.name) + '">View profile ' + icon("chevronRight", "sm") + "</a>" +
+        "</div>" +
+        '<div class="lspot-main">' +
         '<a class="lspot-who" href="' + whoHref + '">' + AH.avatarHTML(c.name) + "<b>" + esc(c.name) + "</b></a>" +
+        (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") +
         '<div class="lspot-metric"><b>' + c.recreates.toLocaleString("en-US") + "</b><span>recreates</span></div>" +
         '<div class="lspot-sub">' + sub + "</div>" +
         "</div>" +
@@ -508,14 +568,17 @@
       const pills = (AH.isNewcomer(c.name) ? '<span class="cpill newc">' + icon("sparkle", "sm") + "Newcomer</span>" : "") +
         (hof.has(c.name) ? '<span class="cpill hof">' + icon("crown", "sm") + "Hall of Fame</span>" : "");
       const smp = sampleList(c.name);
+      const tags = specTags(c.name, range, false);
       return '<div class="crow">' +
         '<span class="crk">' + c.rank + "</span>" +
-        '<a class="cwho" href="#/u/' + encodeURIComponent(c.name) + '">' + AH.avatarHTML(c.name) + '<span class="cname"><span class="cn">' + esc(c.name) + "</span>" + (pills ? '<span class="cpills">' + pills + "</span>" : "") + "</span></a>" +
+        '<a class="cwho" href="#/u/' + encodeURIComponent(c.name) + '">' + AH.avatarHTML(c.name) + '<span class="cwho-t"><span class="cname"><span class="cn">' + esc(c.name) + "</span>" + (pills ? '<span class="cpills">' + pills + "</span>" : "") + "</span>" +
+        (tags.length ? '<span class="cspec">' + esc(tags.join(" · ")) + "</span>" : "") + "</span></a>" +
         '<span class="csamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" +
         '<span class="crec">' + c.recreates.toLocaleString("en-US") + "</span>" +
         '<span class="cposts">' + c.posts + "</span>" +
         '<span class="clikes">' + AH.fmtNum(c.likes) + "</span>" +
         '<span class="cavg">' + (c.avg ? c.avg.toFixed(1) : "-") + "</span>" +
+        '<a class="cport" href="#/u/' + encodeURIComponent(c.name) + '" aria-label="View profile: ' + esc(c.name) + '"><span class="cp-t">View profile</span>' + icon("chevronRight", "sm") + "</a>" +
         "</div>";
     }).join("");
 
@@ -526,7 +589,7 @@
 
     root.innerHTML =
       '<div class="lead-head"><div><h1 class="display">Leaders</h1>' +
-      '<p class="lede">Ranked by Recreates (how often others try your look). Weekly spots reset Sunday at 11:59 PM PT.</p></div>' +
+      '<p class="lede">Discover real estate photographers and tool creators through real work. Weekly spotlight rotates every Sunday at 11:59 PM PT.</p></div>' +
       '<div class="lead-cd"><b>Awards lock in</b>' + AH.cdHTML("week") + "</div></div>" +
 
       '<p class="lead-rule">' + icon("info", "sm") +
@@ -541,7 +604,7 @@
 
       '<div class="sec-head ct-head"><h2>Creators</h2><span class="muted">' + label + " · " + table.length + " creators competing</span></div>" +
       '<div class="ctable">' +
-      '<div class="crow chead"><span class="crk">#</span><span>Creator</span><span class="csamp-h">Samples</span><span class="crec">Recreates</span><span class="cposts">Posts</span><span class="clikes">Likes</span><span class="cavg">Avg rating</span></div>' +
+      '<div class="crow chead"><span class="crk">#</span><span>Creator</span><span class="csamp-h">Samples</span><span class="crec">Recreates</span><span class="cposts">Posts</span><span class="clikes">Likes</span><span class="cavg">Avg rating</span><span class="cport-h">Profile</span></div>' +
       rows +
       "</div>" +
       (table.length ? "" : '<div class="empty"><h3>No posts in this window yet</h3><p>Switch to All time or publish the first one.</p></div>') +
@@ -575,29 +638,42 @@
   V.creator = function (root, params) {
     const name = decodeURIComponent(params.name || "");
     const isYou = name === "You";
-    const items = AH.filterFeed({ author: name, sort: "top" });
+    const authored = AH.filterFeed({ author: name, sort: "top" });
+    const ownedTools = isYou ? [] : AH.toolsList.filter((t) => t.creator === name);
+    // A pure tool creator has no posts of their own. Show the results built with their tools instead.
+    const ownedIds = new Set(ownedTools.map((t) => t.id));
+    const toolWorks = ownedIds.size && !authored.length ? AH.filterFeed({ sort: "top" }).filter((it) => ownedIds.has(it.toolId)) : [];
+    const items = authored.length ? authored : toolWorks;
+    const isBuilder = !authored.length && ownedTools.length > 0;
     AH.postOrder = items.map((it) => it.id);
-    const sum = AH.creatorSummary(name);
+    const sum = authored.length || isYou ? AH.creatorSummary(name) : (AH.creatorTable(items)[0] || { points: 0, likes: 0, posts: 0, avg: 0 });
+    const level = sum.level || AH.levelOfPoints(sum.points || 0);
     const allBoard = AH.leaderboard("all");
     const myRank = (allBoard.find((c) => c.name === name) || {}).rank;
     const liked = !!AH.state.follows[name];
+    const tags = specTags(name, "all", isBuilder);
 
     root.innerHTML =
-      '<div class="u-head">' + AH.avatarHTML(name, "xl") +
-      '<div style="flex:1;min-width:220px"><h1>' + esc(name) + "</h1>" +
-      '<div class="badgerow"><span class="badge-pill">' + icon("bolt", "sm") + "Level " + (isYou ? AH.levelOfPoints(AH.state.xp * 2) : sum.level) + "</span>" +
+      '<div class="u-head u-compact">' + AH.avatarHTML(name, "xl") +
+      '<div class="u-id"><h1>' + esc(name) + "</h1>" +
+      '<div class="badgerow">' +
+      (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") +
+      '<span class="badge-pill">' + icon("bolt", "sm") + "Level " + (isYou ? AH.levelOfPoints(AH.state.xp * 2) : level) + "</span>" +
       (myRank ? '<span class="badge-pill">' + icon("trophy", "sm") + "All time #" + myRank + "</span>" : "") +
-      (sum.posts > 0 && sum.posts <= 3 ? '<span class="badge-pill">' + icon("sparkle", "sm") + "Newcomer</span>" : "") +
+      (!isBuilder && sum.posts > 0 && sum.posts <= 3 ? '<span class="badge-pill">' + icon("sparkle", "sm") + "Newcomer</span>" : "") +
       (sum.avg >= 4.6 && sum.posts > 0 ? '<span class="badge-pill">' + icon("star", "sm") + "Top rated</span>" : "") +
       "</div>" +
       '<div class="ustats">' +
-      '<span class="ustat"><b>' + (isYou ? AH.state.xp : sum.points.toLocaleString("en-US")) + "</b>" + (isYou ? "XP" : "points") + "</span>" +
-      "<span class=\"ustat\"><b>" + sum.posts + "</b>posts</span>" +
+      '<span class="ustat"><b>' + (isYou ? AH.state.xp : (sum.points || 0).toLocaleString("en-US")) + "</b>" + (isYou ? "XP" : "points") + "</span>" +
+      '<span class="ustat"><b>' + sum.posts + "</b>" + (isBuilder ? "works" : "posts") + "</span>" +
       '<span class="ustat"><b>' + AH.fmtNum(sum.likes) + "</b>likes</span>" +
       '<span class="ustat"><b>' + (sum.avg ? sum.avg.toFixed(1) : "-") + "</b>avg stars</span>" +
       "</div></div>" +
-      (isYou ? '<a class="btn primary" href="#/publish">' + icon("plus", "sm") + "Publish</a>" : '<button class="btn ' + (liked ? "white" : "") + '" type="button" id="followBtn">' + (liked ? "Following" : "Follow") + "</button>") +
-      "</div>" +
+      '<div class="u-act">' +
+      (isYou ? '<a class="btn primary" href="#/publish">' + icon("plus", "sm") + "Publish</a>"
+        : '<button class="btn" type="button" id="inquireBtn">' + icon("arrowRight", "sm") + "Request a shoot (demo)</button>" +
+          '<button class="btn ' + (liked ? "white" : "") + '" type="button" id="followBtn">' + (liked ? "Following" : "Follow") + "</button>") +
+      "</div></div>" +
       (items.length
         ? '<div class="fcols" id="fcols">' + items.map((it) => fcardHTML(it)).join("") + "</div>"
         : '<div class="empty"><h3>' + (isYou ? "You have not published yet" : "Nothing published yet") + "</h3><p>Try a tool with the example, then publish your result to the feed.</p>" +
@@ -607,6 +683,8 @@
     AH.hydrateLazy(root);
     const fb = root.querySelector("#followBtn");
     if (fb) fb.addEventListener("click", () => { const on = AH.toggleFollow(name); fb.textContent = on ? "Following" : "Follow"; fb.classList.toggle("white", on); AH.toast(on ? "Following " + name : "Unfollowed " + name, "users"); });
+    const iq = root.querySelector("#inquireBtn");
+    if (iq) iq.addEventListener("click", () => openInquiry(name));
   };
 
   // ---------------------------------------------------------------- PUBLISH
@@ -756,6 +834,7 @@
       '<section class="nsec" style="margin-top:34px"><h2>Leaders: six spotlight roles, with the work shown</h2>' +
       '<p>The tall three-step podium is gone. It handed the top of the fold to the same repeat winners, so the Weekly Spotlight now gives six equal cards to six different creators: Most Recreated, Runner-up, Rising Newcomer, Newcomer Pick, Top Tool Creator and Featured Tool Creator. A newcomer always gets a front-row slot, which keeps the weekly race fresh.</p>' +
       '<p>Every spotlight card and every row in the creators table shows up to two real sample works, so a visitor sees what each creator makes before opening a profile. Samples are the creator\'s most recreated posts in the selected range first, then all time when a creator has only one work in range. A creator with just one work in the whole feed gets one full-width sample instead of a repeated image.</p>' +
+      '<p>The page is also built for clients looking for a photographer: each creator gets a short specialty label derived only from the categories of their real posts and tools (for example Twilight, Interiors or Video tours), a View profile link goes straight to their gallery, and the profile page keeps the header compact with a Request a shoot (demo) button that opens a prototype note and sends nothing.</p>' +
       '<p>Ranking by Recreates (how often others try your look) ties creator motivation to actual reuse and the concept rewards (featured placement and platform credits) rather than vanity points, while last week\'s #1 moving to the Hall of Fame keeps spots rotating. Recreates in this prototype are estimated from the kit\'s sample likes and rating counts (likes / 5 + rating count); production would count Recreate taps per post.</p>' +
       "</section>" +
 

@@ -797,6 +797,14 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 24px 22px 120px; outline
 .moment p { margin: 12px 6px 0; font-size: 13px; color: var(--soft); }
 .mo-act { display: flex; gap: 10px; margin: 18px 6px 0; }
 .mo-act .btn { flex: 1; justify-content: center; padding: 13px 14px; }
+.moment.inquire { text-align: left; padding: 18px; }
+.moment.inquire .inq-ic { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: rgba(48, 212, 241, 0.12); border: 1px solid rgba(48, 212, 241, 0.3); color: var(--mint-2); }
+.moment.inquire .inq-ic .ic { width: 20px; height: 20px; }
+.moment.inquire h2 { margin-top: 12px; text-align: left; font-size: 21px; }
+.moment.inquire h2 span { color: var(--mint-2); font-weight: 500; font-size: 15px; }
+.moment.inquire p { margin: 10px 0 0; }
+.moment.inquire .inq-lead { margin-top: 8px; font-size: 12px; color: var(--mint-2); }
+.moment.inquire .mo-act { margin: 16px 0 0; }
 .pmedia { background: #04070a; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow: auto; justify-content: center; }
 .pmedia .cmp, .pmedia .cmp-solo, .pmedia .player { border-radius: 16px; }
 .pthumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
@@ -890,6 +898,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 24px 22px 120px; outline
 .lspot-role.sky { color: #8fb8ff; border-color: rgba(91, 140, 255, 0.28); background: rgba(91, 140, 255, 0.07); }
 .lspot-role.ember { color: #ffb07a; border-color: rgba(255, 154, 107, 0.4); background: rgba(255, 154, 107, 0.1); }
 .lspot-role.violet { color: #c9b8ff; border-color: rgba(167, 139, 255, 0.4); background: rgba(167, 139, 255, 0.12); }
+.lspot-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lspot-cta { display: inline-flex; align-items: center; gap: 1px; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(48, 212, 241, 0.3); background: rgba(48, 212, 241, 0.07); color: var(--mint-2); font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: 0.2s; }
+.lspot-cta:hover { background: rgba(48, 212, 241, 0.16); }
+.lspot-cta .ic { width: 12px; height: 12px; }
+.spec-pill { display: inline-flex; align-items: center; margin-top: 7px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); font-size: 10.5px; font-weight: 550; letter-spacing: 0.01em; color: var(--soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.badgerow .spec-pill { margin-top: 0; }
 .lspot-who { display: flex; align-items: center; gap: 7px; margin-top: 9px; text-decoration: none; color: inherit; min-width: 0; max-width: 100%; }
 .lspot-who:hover b { text-decoration: underline; }
 .lspot-who .avatar { width: 24px; height: 24px; font-size: 9.5px; flex: none; }
@@ -909,7 +923,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 24px 22px 120px; outline
 .lspot-card.lspot-empty { align-items: center; justify-content: center; }
 .ctable { border: 1px solid var(--line); border-radius: 20px; background: var(--glass); overflow: hidden; }
 .crow {
-  display: grid; grid-template-columns: 34px minmax(0, 1fr) 156px 96px 54px 66px 76px; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) 156px 96px 54px 66px 76px 104px; align-items: center; gap: 8px;
   padding: 9px 14px; color: inherit; border-top: 1px solid rgba(255, 255, 255, 0.06); transition: 0.2s;
 }
 .crow:first-child { border-top: 0; }
@@ -924,6 +938,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 24px 22px 120px; outline
 .csamples a img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s ease; }
 .csamples a:hover img { transform: scale(1.06); }
 .csamp-h { text-align: right; }
+.cport-h { text-align: right; }
+.cwho-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cspec { font-size: 10.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cport { display: inline-flex; align-items: center; justify-content: center; gap: 1px; justify-self: end; padding: 5px 9px; border-radius: 999px; border: 1px solid rgba(48, 212, 241, 0.28); background: rgba(48, 212, 241, 0.06); color: var(--mint-2); font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: 0.2s; }
+.cport:hover { background: rgba(48, 212, 241, 0.15); }
+.cport .ic { width: 12px; height: 12px; }
 .cwho .avatar { width: 30px; height: 30px; font-size: 11px; flex: none; }
 .cname { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
 .cn { font-size: 13.5px; font-weight: 580; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -981,8 +1001,16 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 24px 22px 120px; outline
 .badge-pill .ic { width: 12px; height: 12px; color: var(--gold); }
 
 /* Creator page */
-.u-head { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; flex-wrap: wrap; }
-.u-head h1 { font-weight: 600; font-size: clamp(28px, 3.3vw, 40px); letter-spacing: -0.032em; margin: 0; line-height: 1.08; }
+.u-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.u-head h1 { font-weight: 600; font-size: clamp(24px, 2.8vw, 34px); letter-spacing: -0.032em; margin: 0; line-height: 1.08; }
+.u-head.u-compact { align-items: flex-start; }
+.u-head.u-compact .avatar.xl { width: 64px; height: 64px; font-size: 21px; }
+.u-id { flex: 1; min-width: 200px; }
+.u-head.u-compact .badgerow { margin-top: 5px; }
+.u-head.u-compact .ustats { gap: 6px; margin-top: 6px; }
+.u-head.u-compact .ustat { padding: 5px 11px; border-radius: 12px; font-size: 11.5px; }
+.u-head.u-compact .ustat b { display: inline; font-size: 14px; margin-right: 4px; }
+.u-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; align-self: center; }
 .ustats { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 0; }
 .ustat { padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); font-size: 12px; color: var(--soft); }
 .ustat b { display: block; font-size: 17px; color: var(--ink); font-weight: 620; font-variant-numeric: tabular-nums; }
@@ -1134,12 +1162,17 @@ img.lazyin.loaded { opacity: 1; }
 @media (max-width: 1100px) {
   .lspot-grid { gap: 12px; }
   .csamples a { width: 66px; }
-  .crow { grid-template-columns: 34px minmax(0, 1fr) 146px 90px 50px 62px 70px; gap: 8px; }
+  .crow { grid-template-columns: 34px minmax(0, 1fr) 142px 88px 48px 60px 68px 96px; gap: 6px; }
   .rrow .rsamples a { width: 46px; }
 }
 @media (max-width: 900px) {
   .lspot-grid { grid-template-columns: minmax(0, 1fr); }
   .lead-more { grid-template-columns: minmax(0, 1fr); }
+  .crow { grid-template-columns: 28px minmax(0, 1fr) 138px 84px 46px 58px 64px 28px; gap: 6px; }
+  .csamples a { width: 64px; }
+  .cport .cp-t { display: none; }
+  .cport { padding: 5px 6px; }
+  .chead .cport-h { visibility: hidden; }
 }
 @media (max-width: 760px) {
   :root { --hdr-h: 56px; }
@@ -1247,11 +1280,19 @@ img.lazyin.loaded { opacity: 1; }
   .toasts { bottom: 88px; }
   .lrow { grid-template-columns: 22px 30px minmax(0, 1fr) auto; }
   .lrow .delta { display: none; }
-  .crow { grid-template-columns: 20px minmax(0, 1fr) 76px 56px 44px; gap: 6px; padding: 9px 10px; }
+  .crow { grid-template-columns: 18px minmax(0, 1fr) 72px 50px 36px 22px; gap: 4px; padding: 9px 8px; }
   .cposts, .clikes { display: none; }
-  .chead .crec, .chead .cavg, .chead .csamp-h { font-size: 10px; letter-spacing: 0.01em; }
+  .chead .crec, .chead .cavg, .chead .csamp-h { font-size: 0; letter-spacing: 0; }
+  .chead .crec::after { content: "REC"; font-size: 9px; }
+  .chead .cavg::after { content: "AVG"; font-size: 9px; }
+  .chead .csamp-h::after { content: "SAMPLES"; font-size: 9px; }
   .csamples { gap: 4px; }
-  .csamples a { width: 36px; border-radius: 7px; }
+  .csamples a { width: 34px; border-radius: 7px; }
+  .cspec { font-size: 9.5px; }
+  .cport { padding: 5px; }
+  .u-head.u-compact .avatar.xl { width: 56px; height: 56px; font-size: 18px; }
+  .u-act { width: 100%; margin-left: 0; }
+  .u-act .btn { flex: 1; justify-content: center; }
   .rrow .rsamples a { width: 40px; border-radius: 6px; }
   .lspot-head .muted { display: none; }
   .cwho { gap: 8px; }
