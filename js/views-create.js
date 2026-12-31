@@ -31,6 +31,9 @@
     return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
   }
 
+  // Chevron pair for the Before/After split knob
+  const SPLIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5"/><path d="m15 7 5 5-5 5"/></svg>';
+
   function cardHTML(t) {
     const isVideo = t.kind === "video" || t.kind === "templates";
     const hasBefore = t.kind !== "video" && t.kind !== "templates" && t.before && t.after && t.before !== t.after;
@@ -41,10 +44,14 @@
       '<a class="tcard-media" href="#/t/' + encodeURIComponent(t.id) + '" aria-label="' + esc(t.title) + '">' +
       AH.lazyImg(poster, t.title) +
       (isVideo && t.video ? '<video muted loop playsinline preload="none" data-hover-src="' + esc(t.video) + '"></video>' : "") +
-      (hasBefore ? '<img class="tcard-before" src="' + esc(t.before) + '" alt="" loading="lazy"><span class="tcard-before-tag">Before</span>' : "") +
+      (hasBefore ? '<img class="tcard-before" src="' + esc(t.before) + '" alt="" loading="lazy">' : "") +
       '<span class="tbadge ' + (isVideo ? "video" : "") + '">' + (isVideo ? icon("video", "sm") : icon("image", "sm")) + AH.KIND_SINGULAR[t.kind] + "</span>" +
       (rating && t.ratingCount ? '<span class="tbadge right">' + icon("star", "sm") + rating.toFixed(1) + "</span>" : "") +
       (isVideo ? '<span class="tcard-video-tag">' + icon("play", "sm") + (dur ? AH.fmtDur(dur) : "Video") + "</span>" : "") +
+      (hasBefore ? '<span class="tcard-ba-tag tcard-before-tag" aria-hidden="true">Before</span>' +
+        '<span class="tcard-ba-tag tcard-after-tag" aria-hidden="true">After</span>' +
+        '<span class="tcard-split-line" aria-hidden="true"></span>' +
+        '<span class="tcard-split-knob" aria-hidden="true">' + SPLIT_ICON + "</span>" : "") +
       "</a>" +
       '<div class="tcard-body">' +
       '<h3 class="tcard-title"><a href="#/t/' + encodeURIComponent(t.id) + '">' + esc(t.title) + "</a></h3>" +
@@ -70,6 +77,43 @@
       card.addEventListener("pointerleave", stop);
     });
   }
+
+  // Interactive Before/After split on Create cards that have a real pair.
+  // Delegated on document so it survives tab switches and list re-renders.
+  const SPLIT_MIN = 8, SPLIT_MAX = 92, SPLIT_HIDE_BEFORE = 22, SPLIT_HIDE_AFTER = 78;
+  let splitActive = null;
+  function splitMedia(node) {
+    return node && node.closest ? node.closest(".tcard.has-ba .tcard-media") : null;
+  }
+  function splitClear(media) {
+    if (!media) return;
+    media.style.removeProperty("--split");
+    media.classList.remove("split-hide-before", "split-hide-after");
+  }
+  function splitFollow(media, clientX) {
+    const r = media.getBoundingClientRect();
+    if (!r.width) return;
+    const pct = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, ((clientX - r.left) / r.width) * 100));
+    media.style.setProperty("--split", pct.toFixed(2) + "%");
+    media.classList.toggle("split-hide-before", pct < SPLIT_HIDE_BEFORE);
+    media.classList.toggle("split-hide-after", pct > SPLIT_HIDE_AFTER);
+  }
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType && e.pointerType !== "mouse") return;
+    const media = splitMedia(e.target);
+    if (media !== splitActive) { splitClear(splitActive); splitActive = media; }
+    if (media) splitFollow(media, e.clientX);
+  }, { passive: true });
+  document.addEventListener("pointerout", (e) => {
+    if (!splitActive) return;
+    if (!splitActive.isConnected) { splitActive = null; return; }
+    const to = e.relatedTarget;
+    if (to && splitActive.contains(to)) return;
+    if (splitMedia(to) === splitActive) return;
+    splitClear(splitActive);
+    splitActive = null;
+  }, { passive: true });
+  window.addEventListener("blur", () => { splitClear(splitActive); splitActive = null; });
 
   // ---------------------------------------------------------------- HOME
   // The five jobs the home try-out shows. Each uses that tool's own before and after from the kit.
