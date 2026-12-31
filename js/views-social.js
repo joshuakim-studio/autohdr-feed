@@ -683,7 +683,7 @@
       '<figure><div class="nh-pic"><img src="' + dusk.after + '" alt="A house at dusk with its lights on"></div>' +
       '<figcaption>AutoHDR\'s code-to-house idea, now the loading state. <button class="linkish" type="button" id="replay">Play again</button></figcaption></figure></header>' +
       '<p class="credit"><b>Chanwoo (Joshua) Kim</b><span>Product &amp; UX Designer who ships working prototypes</span><span class="clinks">' +
-      ext("Portfolio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + "</span></p>" +
+      ext("joshuakim.studio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + "</span></p>" +
 
       '<section class="nsec"><h2>Key trade-offs</h2>' +
       '<div class="demo-strip" role="img" aria-label="The five example photos in Five Shot with the time each one appears">' + few.sample.timeline.map(([i, from]) => '<div class="seg-d" style="background-image:url(' + few.sample.inputs[i].src + ')"><span>' + (i + 1) + "</span><em>" + AH.fmtCue(from, few.sample.duration) + "</em></div>").join("") + "</div>" +

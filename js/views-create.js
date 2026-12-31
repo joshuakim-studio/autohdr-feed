@@ -153,6 +153,12 @@
   }
 
   let tagsOpen = false;
+  // The All tab opens with two compact rows per section (8 cards) behind a Show all toggle.
+  // The state resets whenever the list context (tab, tag, search, sort) changes.
+  const HOME_CAP = 8;
+  const PIN_VIDEO_ID = "clip-five-shot-sunlit-architecture-montage";
+  let sectionExpanded = { photo: false, video: false };
+  let homeListKey = "";
   V.home = function (root) {
     const q = AH.query();
     const kind = ["models", "photo", "templates", "video"].includes(q.kind) ? q.kind : "all";
@@ -160,6 +166,9 @@
     const sort = q.sort || "top";
     const search = q.q || "";
     const tagsShown = !!tag || tagsOpen;
+    const listKey = [kind, tag, search, sort].join("|");
+    if (listKey !== homeListKey) { homeListKey = listKey; sectionExpanded = { photo: false, video: false }; }
+    const capped = kind === "all" && !tag && !search;
     const counts = kindCounts();
     const baseList = AH.toolsList.filter((t) => kind === "all" || t.kind === kind);
     const tags = tagsFor(baseList).filter(([c], i) => i < 12 || c === tag);
@@ -183,17 +192,31 @@
     const isVideoTool = (t) => t.kind === "video" || t.kind === "templates";
     const gridHTML = (items, attrs) => '<div class="grid-tools"' + (attrs || "") + ">" + items.map(cardHTML).join("") + "</div>";
     const sectionLink = (k, label) => '<a href="' + qs({ kind: k }) + '">' + label + icon("arrowRight", "sm") + "</a>";
-    const sectionHTML = (key, title, items, links) =>
-      '<section class="tsection" data-section="' + key + '" data-count="' + items.length + '" aria-label="' + title + ' tools">' +
-      '<div class="tsection-head"><h2 class="tsection-title">' + title + ' <span class="tsection-count">' + items.length + "</span></h2>" +
-      '<div class="tsection-links">' + links + "</div></div>" +
-      gridHTML(items, ' data-grid="' + key + '"') +
-      "</section>";
+    const sectionHTML = (key, title, items, links) => {
+      const total = items.length, open = !!sectionExpanded[key];
+      const shown = capped && !open && total > HOME_CAP ? items.slice(0, HOME_CAP) : items;
+      const more = capped && total > HOME_CAP
+        ? '<div class="tsection-more"><button class="btn more-btn" type="button" data-more="' + key + '" aria-expanded="' + open + '" aria-controls="grid-' + key + '">' +
+          icon(open ? "up" : "chevronDown", "sm") + "<span>" + (open ? "Show less" : "Show all " + total + " " + title + " tools") + "</span></button></div>"
+        : "";
+      return '<section class="tsection" data-section="' + key + '" data-count="' + total + '" data-shown="' + shown.length + '" aria-label="' + title + ' tools">' +
+        '<div class="tsection-head"><h2 class="tsection-title">' + title + ' <span class="tsection-count">' + total + "</span></h2>" +
+        '<div class="tsection-links">' + links + "</div></div>" +
+        gridHTML(shown, ' id="grid-' + key + '" data-grid="' + key + '"') +
+        more +
+        "</section>";
+    };
     let listHTML = "";
     if (list.length) {
       if (kind === "all") {
         const photoList = list.filter((t) => !isVideoTool(t));
-        const videoList = list.filter(isVideoTool);
+        let videoList = list.filter(isVideoTool);
+        // On the default All view the brief's headline video example stays in the first 8 video cards.
+        // Every other video item keeps its sorted position.
+        if (sort === "top" && !search && !tag) {
+          const at = videoList.findIndex((t) => t.id === PIN_VIDEO_ID);
+          if (at > 0) videoList = [videoList[at]].concat(videoList.slice(0, at), videoList.slice(at + 1));
+        }
         listHTML = '<div class="grid-sections" id="toolGrid">' +
           (photoList.length ? sectionHTML("photo", "Photo", photoList, sectionLink("models", "View Photo Models") + sectionLink("photo", "View Photo Presets")) : "") +
           (videoList.length ? sectionHTML("video", "Video", videoList, sectionLink("templates", "View Video Templates") + sectionLink("video", "View Video Presets")) : "") +
@@ -236,6 +259,16 @@
 
     bindToolHover(root);
     AH.hydrateLazy(root);
+    root.querySelectorAll("[data-more]").forEach((btn) => btn.addEventListener("click", () => {
+      const key = btn.dataset.more;
+      sectionExpanded[key] = !sectionExpanded[key];
+      const open = sectionExpanded[key];
+      V.home(root);
+      const next = root.querySelector('[data-more="' + key + '"]');
+      if (!next) return;
+      next.focus({ preventScroll: true });
+      if (!open) next.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }));
     const filtersBtn = root.querySelector("#homeFilters"), tagsWrap = root.querySelector("#homeTagsWrap");
     if (filtersBtn && tagsWrap) filtersBtn.addEventListener("click", () => {
       const open = !tagsWrap.classList.contains("open");

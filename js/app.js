@@ -12,7 +12,11 @@
   AH.directPost = false;
 
   const FOOTER =
-    '<footer class="foot"><span>AutoHDR UI/UX bounty prototype · Demo data from the official starter kit · No sign-in, files stay in your browser.<a class="fcredit" href="#/notes">Prototype by Joshua Kim</a></span>' +
+    '<footer class="foot"><span class="foot-credit"><span>AutoHDR UI/UX bounty prototype · Demo data from the official starter kit · No sign-in, files stay in your browser.</span>' +
+    '<span class="fcredit"><a class="fcredit-name" href="#/notes">Chanwoo (Joshua) Kim</a>' +
+    '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
+    '<span class="fcredit-sep" aria-hidden="true">·</span>' +
+    '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
     '<span class="flinks"><a href="#/">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaders</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
 
   function setActiveNav(name) {
