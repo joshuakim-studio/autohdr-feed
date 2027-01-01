@@ -221,7 +221,10 @@
       '<button class="iconbtn" type="button" data-close aria-label="Close">' + AH.icon("close") + '</button></div><div class="sheet-body">' + html + '</div></div><div class="toasts" role="status"></div>';
     document.body.appendChild(d);
     const leave = () => d.close();
-    d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+    // Close on a click outside only when the press began there too, so selecting text past the edge keeps the form.
+    let pressed = null;
+    d.addEventListener("pointerdown", (e) => { pressed = e.target; });
+    d.addEventListener("click", (e) => { if ((e.target === d && pressed === d) || e.target.closest("[data-close]")) d.close(); });
     d.addEventListener("close", () => { window.removeEventListener("hashchange", leave); d.remove(); });
     window.addEventListener("hashchange", leave);
     AH.hydrateIcons(d);

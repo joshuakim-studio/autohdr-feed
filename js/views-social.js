@@ -621,7 +621,7 @@
       why("One creation bar, four kinds of work", "Someone with 30 listing photos and someone who tapped an ad both start here. Add a photo and it is in the tool, with the price on the button and no account wall.") +
       why("Fixes chain on one photo", "Brighten it, then turn it to dusk. Each result is a version of the same photo, and Before is always the photo as it was shot.") +
       why("A whole listing in one batch", "Up to 50 photos take one look. The button shows the total, the batch stops at your balance, and everything downloads as one ZIP.") +
-      why("A leaderboard that gets people hired", "Number 1 in a city or specialty is featured for hire on Create and Feed for a week. In the sample data, number 1 overall has 692 recreates. Number 1 in Austin Twilight has 56, so a newcomer has a board to win.") +
+      why("A leaderboard that gets people hired", "Number 1 in a city is featured for hire on Create and Feed for a week. Number 1 in a specialty comes first when a client picks it. In the sample data, number 1 overall has 692 recreates. Number 1 in Austin Twilight has 56, so a newcomer has a board to win.") +
       "</div></section>" +
 
       '<section class="nsec"><h2>Key trade-offs</h2>' +
@@ -652,7 +652,7 @@
       row("Rendering", "Short timer, browser preview", "Async queue with progress, retry and failed states") +
       row("Uploads", "Stay in this browser, unmoderated", "Moderated before they go public") +
       row("Leaderboard", "Scored in the browser", "Server-side scores, rate limits and fake-vote checks") +
-      row("Rewards", "Number 1s show on Create, Feed and their profile. Requests are a demo form", "Proposal: requests reach the photographer, and tool makers earn credits for real Recreates") +
+      row("Rewards", "City number 1s show on Create and Feed, every number 1 on their profile. Requests are a demo form", "Proposal: requests reach the photographer, and tool makers earn credits for real Recreates") +
       "</tbody></table>" +
       '<p class="nfine">Sample data: three newcomer names, some ratings, feed dates. Cities, booking status and reply times are invented. Recreates are estimated from sample likes and ratings. Plain HTML, CSS and JavaScript.</p></section>' +
       "</div>";

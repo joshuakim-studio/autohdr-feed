@@ -40,11 +40,7 @@
     });
     return Array.from(n).sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]);
   };
-  AH.toolsUsed = function (name) {
-    const ids = new Set();
-    AH.feedAll().forEach((it) => { if (it.author === name) (it.assets ? it.assets.map((a) => a.toolId) : [it.toolId]).forEach((id) => id && ids.add(id)); });
-    return ids.size;
-  };
+  const toolCount = (items, name) => new Set(items.filter((it) => it.author === name).flatMap((it) => (it.assets ? it.assets.map((a) => a.toolId) : [it.toolId])).filter(Boolean)).size;
 
   // ---------- where they work ----------
   // Only the sample photographers get these. Tool makers in the kit are real names, so nothing is invented for them.
@@ -65,10 +61,15 @@
   // ---------- boards ----------
   // A board is a city, a specialty, both or neither, over a time range.
   AH.board = function (o) {
-    return AH.creatorTable(AH.feedAll().filter((it) => AH.inWindow(it, o.range || "week") && isWork(it, o.work) && (!o.city || (AH.hireOf(it.author) || {}).city === o.city)));
+    const items = AH.feedAll().filter((it) => AH.inWindow(it, o.range || "week") && isWork(it, o.work) && (!o.city || (AH.hireOf(it.author) || {}).city === o.city));
+    return AH.creatorTable(items).map((c) => Object.assign(c, { tools: toolCount(items, c.name) }));
   };
   AH.boardName = (o) => [labelIn(AH.CITIES, o.city), labelIn(AH.WORK, o.work)].filter(Boolean).join(" ");
-  AH.boardHref = (o) => "#/leaders" + AH.param({ range: o.range === "week" ? "" : o.range, city: o.city, work: o.work });
+  // AH.param leaves out "all", because most filters start there. This one starts at the week, so "all" has to be written.
+  AH.boardHref = function (o) {
+    const rest = AH.param({ range: o.range === "week" ? "" : o.range, city: o.city, work: o.work });
+    return "#/leaders" + (o.range === "all" ? "?range=all" + rest.replace("?", "&") : rest);
+  };
   const lead = (table) => (table[0] && table[0].recreates >= AH.SLOT_FLOOR ? table[0] : null);
   AH.holder = (o) => lead(AH.board(o));
 
@@ -122,9 +123,11 @@
   // Someone's pictures, most recreated first, the given kind of work ahead of the rest
   AH.worksOf = function (name, o) {
     const seen = new Set(), of = (it) => it.author === name || (o.maker && (AH.tool(it.toolId) || {}).creator === name);
+    // a visitor's video can arrive without a cover frame, so it borrows the tool's picture
+    const pic = (it) => { const t = AH.tool(it.toolId) || {}; return it.kind === "video" && !(it.media || {}).poster ? t.poster || t.after : (AH.mediaThumb(it) || {}).src; };
     const rank = (it) => (isWork(it, o.work) ? 2 : 0) + (AH.inWindow(it, o.range || "week") ? 1 : 0);
     return AH.feedAll().filter(of).sort((a, b) => rank(b) - rank(a) || AH.recreatesOf(b) - AH.recreatesOf(a))
-      .map((it) => ({ id: it.id, src: (AH.mediaThumb(it) || {}).src, title: it.title || (AH.tool(it.toolId) || {}).title || "Work" }))
+      .map((it) => ({ id: it.id, src: pic(it), title: it.title || (AH.tool(it.toolId) || {}).title || "Work" }))
       .filter((w) => w.src && !seen.has(w.src) && seen.add(w.src));
   };
   const cityWinners = () => AH.CITIES.map((c) => ({ city: c, top: AH.holder({ city: c.id }) })).filter((x) => x.top);
@@ -159,15 +162,16 @@
       '<form novalidate class="hq-form">' +
       field("address", "Listing address", input("address", 'autocomplete="street-address" maxlength="120"')) +
       field("pack", "Package", '<select class="select" id="hq-pack" name="pack">' + AH.WORK.map((w) => '<option value="' + w.id + '"' + (w === pick ? " selected" : "") + ">" + w.pack + "</option>").join("") + "</select>") +
-      '<div class="hq-two">' + field("from", "Earliest date", input("from", 'type="date" min="' + day(first) + '" value="' + day(first + 2) + '"')) +
-      field("to", "Latest date", input("to", 'type="date" min="' + day(first) + '" value="' + day(first + 6) + '"')) + "</div>" +
+      '<div class="hq-two">' + field("from", "Earliest date", input("from", 'type="date" min="' + day(first) + '" max="' + day(365) + '" value="' + day(first + 2) + '"')) +
+      field("to", "Latest date", input("to", 'type="date" min="' + day(first) + '" max="' + day(365) + '" value="' + day(first + 6) + '"')) + "</div>" +
       field("email", "Contact email", input("email", 'type="email" autocomplete="email" maxlength="120"')) +
       '<button class="btn white big" type="submit">Send demo request</button><p class="hq-note">This is a demo. Nothing is sent or saved.</p></form>', "hire-dlg");
     const form = d.querySelector("form"), val = (k) => form.elements[k].value.trim();
+    const far = (k) => (form.elements[k].validity.rangeOverflow ? "Pick a day within a year." : "");
     const RULES = {
       address: () => (val("address") ? "" : "Add the listing address."),
-      from: () => (!val("from") ? "Pick the first day that works." : val("from") < day(first) ? "The earliest open day is " + nice(day(first)) + "." : ""),
-      to: () => (!val("to") ? "Pick the last day that works." : val("to") < val("from") ? "Pick a day on or after the earliest date." : ""),
+      from: () => (!val("from") ? "Pick the first day that works." : val("from") < day(first) ? "The earliest open day is " + nice(day(first)) + "." : far("from")),
+      to: () => (!val("to") ? "Pick the last day that works." : val("to") < val("from") ? "Pick a day on or after the earliest date." : far("to")),
       email: () => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val("email")) ? "" : "Enter an email like name@brokerage.com."),
     };
     function check(k) {
