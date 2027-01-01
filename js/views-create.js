@@ -161,7 +161,7 @@
         return;
       }
       const two = o.before && o.before !== o.after;
-      frame.innerHTML = AH.compareHTML({ before: two ? o.before : null, after: o.after, alt: o.alt, beforeAlt: "The original photo", eager: true, pos: 50 });
+      frame.innerHTML = AH.compareHTML({ before: two ? o.before : null, after: o.after, alt: o.alt, beforeAlt: "The original photo", eager: true, tags: o.tags, pos: 50 });
       cmp = two ? AH.initCompare(frame) : null;
     }
     const pairPicture = (tool) => { const p = AH.heroPair(tool); return { before: p.before, after: p.after, alt: tool.title + " result" }; };

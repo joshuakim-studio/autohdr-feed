@@ -88,7 +88,7 @@
   const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
   const toUrl = (c) => new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(URL.createObjectURL(b)) : reject(new Error(UNREADABLE))), "image/jpeg", 0.88));
 
-  // Photo: scaled to 1600px so 48 camera files stay light in memory and storage.
+  // Photo: scaled to 1600px so 50 camera files stay light in memory and storage.
   AH.readPhoto = async function (file) {
     const raw = URL.createObjectURL(file);
     try {
@@ -260,6 +260,7 @@
     i.click();
   };
   AH.saveAs = function (url, name) {
+    if (!url) return AH.toast("This browser did not keep that picture", "info");
     const a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.appendChild(a);
@@ -543,7 +544,7 @@
     return { src: (item.media && item.media.src) || "", sub: "Photo" };
   };
 
-  // FAQ's little scroll reveal helper
+  // Feed cards fade in as they come into view.
   AH.reveal = function (root) {
     const els = (root || document).querySelectorAll(".fcard:not(.in)");
     if (!els.length) return;

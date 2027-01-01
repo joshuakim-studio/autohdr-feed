@@ -633,7 +633,7 @@
       rows +
       "</div>" +
       (table.length ? "" : '<div class="empty"><h3>No posts in this window yet</h3><p>Switch to All time or publish the first one.</p></div>') +
-      '<p class="lead-fine">Recreates here are a prototype estimate from the kit&#39;s sample feed (likes / 5 + rating count per post), because the starter data has no recreate events yet. In production this would count Recreate taps. Hall of Fame marks the all-time top 3; the featured placement and platform credits above are proposed concept rewards, not current AutoHDR payouts.</p>' +
+      '<p class="lead-fine">Recreates here are a prototype estimate from the kit&#39;s sample feed (likes / 5 + rating count per post), because the starter data has no recreate events yet. In production this would count real Recreates. Hall of Fame marks the all-time top 3; the featured placement and platform credits above are proposed concept rewards, not current AutoHDR payouts.</p>' +
 
       '<div class="lead-more">' +
       '<section class="lead-panel"><h3>Tool creators</h3><div class="sub">Ranked by recreates made with their tools · ' + label + "</div>" +
@@ -661,7 +661,7 @@
 
   // ---------------------------------------------------------------- CREATOR
   V.creator = function (root, params) {
-    const name = decodeURIComponent(params.name || "");
+    const name = params.name;
     const isYou = name === "You";
     const authored = AH.filterFeed({ author: name, sort: "top" });
     const ownedTools = isYou ? [] : AH.toolsList.filter((t) => t.creator === name);

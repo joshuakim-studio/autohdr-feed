@@ -1,6 +1,6 @@
 /* Bits to photo: zeros and ones sweep across a frame and settle into the picture.
    The brief describes the brand as code turning into a house, so this is the one motion idea on the site.
-   Used by the home try-out, every Generate, the publish moment and Design Notes.
+   Used by every render, the publish moment and Design Notes.
    It only draws and never reads pixels, so it also works when the page is opened from disk. */
 (function () {
   const AH = window.AH;

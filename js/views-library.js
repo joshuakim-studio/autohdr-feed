@@ -6,12 +6,15 @@
   const isPhoto = (f) => f.kind === "photo", edited = (f) => f.versions.length > 0;
   // A photo opens in the tool that made it, a new one in the everyday HDR tool.
   const openHref = (f) => "#/t/" + encodeURIComponent(f.toolId || "model-iris") + AH.param({ file: f.id });
-  const pictureOf = (f) => '<img src="' + esc(AH.lib.thumb(f)) + '" alt="" loading="lazy">' + (isPhoto(f) ? "" : icon("play"));
+  // A picture this browser failed to keep gets a plain icon instead of a broken image.
+  AH.thumbHTML = (f) => { const src = AH.lib.thumb(f); return src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : icon("image"); };
+  const pictureOf = (f) => AH.thumbHTML(f) + (isPhoto(f) ? "" : icon("play"));
+  const waiting = (f) => isPhoto(f) && !edited(f) && !AH.jobs.has(f.id);
   let leave = null;
 
   AH.listingCardHTML = function (l) {
-    const files = AH.lib.filesIn(l.id), todo = files.filter((f) => isPhoto(f) && !edited(f)).length, pics = files.slice(0, 3);
-    return '<a class="lcard" href="#/library?listing=' + encodeURIComponent(l.id) + '"><span class="lc-pics n' + pics.length + '">' + pics.map((f) => '<img src="' + esc(AH.lib.thumb(f)) + '" alt="" loading="lazy">').join("") + "</span>" +
+    const files = AH.lib.filesIn(l.id), todo = files.filter(waiting).length, pics = files.slice(0, 3);
+    return '<a class="lcard" href="#/library?listing=' + encodeURIComponent(l.id) + '"><span class="lc-pics n' + pics.length + '">' + pics.map(AH.thumbHTML).join("") + "</span>" +
       "<b>" + esc(l.name) + "</b><span>" + count(files.length, "file") + (todo ? ", " + todo + " to edit" : "") + (l.sample ? ", sample" : "") + "</span></a>";
   };
   function fileCardHTML(f) {
@@ -60,13 +63,14 @@
     const tab = q.listing ? "listings" : ["listings", "saved", "trash"].includes(q.tab) ? q.tab : "all";
     let kind = old || "", needle = "", drawMain;
 
-    root.innerHTML = '<div class="lib"><nav class="lib-side" aria-label="My Library"><h1>My Library</h1><div class="lib-tabs"></div></nav><div class="lib-main" id="libMain"></div></div>';
+    root.innerHTML = '<div class="lib"><nav class="lib-side" aria-label="My Library"><h1>My Library</h1><div class="lib-tabs"></div><p class="lib-warn" role="status"></p></nav><div class="lib-main" id="libMain"></div></div>';
     const main = root.querySelector("#libMain");
     const savedPosts = () => Object.keys(AH.state.saves).map(AH.feedItem).filter(Boolean);
     function drawSide() {
       const n = { all: lib.files().length, listings: lib.listings().length, saved: lib.savedTools().length + savedPosts().length, trash: lib.trash().length };
       root.querySelector(".lib-tabs").innerHTML = [["all", "All"], ["listings", "Listings"], ["saved", "Saved"], ["trash", "Trash"]].map(([id, label]) =>
         '<a href="#/library?tab=' + id + '"' + (id === tab ? ' aria-current="page"' : "") + ">" + label + " <em>" + n[id] + "</em></a>").join("");
+      root.querySelector(".lib-warn").textContent = lib.volatile;
     }
     const head = (title, right) => '<div class="lib-head"><h2>' + title + "</h2>" + (right || "") + "</div>";
     const NEW = '<button class="btn white" type="button" data-new>New listing</button>';
@@ -80,15 +84,19 @@
     }
     function drawFiles() {
       const files = lib.files().filter((f) => (!kind || f.kind === kind) && (!needle || [f.name, f.look, (lib.listing(f.listingId) || {}).name].join(" ").toLowerCase().includes(needle.toLowerCase())));
-      main.querySelector("[data-files]").innerHTML = files.length ? '<div class="lfgrid">' + files.map(fileCardHTML).join("") + "</div>"
+      const host = main.querySelector("[data-files]"), at = document.activeElement, card = host.contains(at) && at.closest("[data-file]");
+      const html = files.length ? '<div class="lfgrid">' + files.map(fileCardHTML).join("") + "</div>"
         : '<div class="empty"><h3>' + (needle || kind ? "No files match" : "No files yet") + "</h3><p>" + (needle || kind ? "Try another word or type." : "Photos and videos you make are kept here.") + "</p></div>";
+      if (host._html === html) return;
+      host.innerHTML = host._html = html;
+      if (card) (host.querySelector('[data-file="' + card.dataset.file + '"] ' + (at.matches("[data-menu]") ? "[data-menu]" : "a")) || main.querySelector("[data-new]")).focus({ preventScroll: true });
     }
     function drawListings() {
       const all = lib.listings();
       main.innerHTML = head("Listings", NEW) + (all.length ? '<div class="lrow">' + all.map(AH.listingCardHTML).join("") + "</div>" : '<div class="empty"><h3>No listings yet</h3><p>A listing keeps one property\'s photos together.</p></div>');
     }
     function drawSaved() {
-      const tools = lib.savedTools().map(AH.tool), posts = savedPosts();
+      const tools = lib.savedTools().map(AH.tool), posts = savedPosts(), held = main.contains(document.activeElement);
       main.innerHTML = head("Saved") +
         (tools.length ? '<h3 class="lib-h3">Tools</h3><div class="grid-tools">' + tools.map(AH.toolCardHTML).join("") + "</div>" : "") +
         (posts.length ? '<h3 class="lib-h3">Posts</h3><div class="fgrid">' + posts.map((p) => AH.fcardHTML(p)).join("") + "</div>" : "") +
@@ -96,6 +104,7 @@
       AH.bindToolHover(main); AH.hydrateLazy(main);
       const grid = main.querySelector(".fgrid");
       if (grid) AH.bindFeed(grid);
+      if (held) main.querySelector("a, button").focus({ preventScroll: true });
     }
     function drawTrash() {
       const files = lib.trash();
@@ -139,7 +148,7 @@
     function drawListing() {
       const l = lib.listing(listing.id);
       if (!l) { location.hash = "#/library?tab=listings"; return; }
-      const files = lib.filesIn(l.id), photos = files.filter(isPhoto), done = photos.filter(edited), todo = photos.filter((f) => !edited(f) && !AH.jobs.has(f.id));
+      const files = lib.filesIn(l.id), photos = files.filter(isPhoto), done = photos.filter(edited), todo = photos.filter(waiting);
       const busy = photos.some((f) => { const j = AH.jobs.get(f.id); return j && j.state !== "failed"; });
       look = look || mainLook(files);
       if (!main.querySelector(".ltiles")) {
@@ -187,7 +196,7 @@
       }
       else if (d.add != null) AH.openUploadModal({ listingId: listing.id });
       else if (d.edit != null) {
-        const todo = lib.filesIn(listing.id).filter((f) => isPhoto(f) && !edited(f)), plan = AH.batchPlan(todo.length, AH.tool(look));
+        const todo = lib.filesIn(listing.id).filter(waiting), plan = AH.batchPlan(todo.length, AH.tool(look));
         if (plan.n) AH.runListing(listing.id, look, todo.slice(0, plan.n).map((f) => f.id)); else AH.credits.reset();
       }
       else if (d.lookPick != null) {
@@ -206,9 +215,18 @@
     main.addEventListener("input", (e) => { if (e.target.type === "search") { needle = e.target.value.trim(); drawFiles(); } });
 
     const onLib = () => { if (!main.isConnected) return leave && leave(); drawSide(); if (tab === "all" && main.querySelector("[data-files]")) drawFiles(); else drawMain(); };
-    const onCredits = () => { if (main.isConnected && listing) drawMain(); };
-    window.addEventListener("ah:lib", onLib); window.addEventListener("ah:state", onCredits);
-    leave = () => { window.removeEventListener("ah:lib", onLib); window.removeEventListener("ah:state", onCredits); tiles.forEach((t) => t.fx && t.fx.stop()); leave = null; };
+    let shown = Object.keys(AH.state.saves).join();
+    const onState = () => {
+      if (!main.isConnected) return;
+      if (listing) return drawMain();
+      const now = Object.keys(AH.state.saves).join();
+      if (now === shown) return;
+      shown = now;
+      drawSide();
+      if (tab === "saved") drawMain();
+    };
+    window.addEventListener("ah:lib", onLib); window.addEventListener("ah:state", onState);
+    leave = () => { window.removeEventListener("ah:lib", onLib); window.removeEventListener("ah:state", onState); tiles.forEach((t) => t.fx && t.fx.stop()); leave = null; };
     drawSide();
     drawMain();
   };

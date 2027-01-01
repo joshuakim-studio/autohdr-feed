@@ -39,7 +39,9 @@
   const ACCEPT = { photo: "image/*", video: "video/*", audio: "audio/*" };
   const sessions = {}; // files added but not rendered yet, so a visit to the feed does not lose them
   let chosenListing = ""; // the listing open in the panel, for this visit
-  let leave = null;
+  const editing = new Set(); // library photos with a render running, which carries on if the visitor leaves
+  const STILL = "This photo is still rendering.";
+  let leave = null, page = null; // page: the workspace on screen
 
   V.tool = function (root, params) {
     if (leave) leave();
@@ -263,6 +265,7 @@
       if (s.done === "mine" && isVideo) s.pending = true;
       if (s.done === "example") s.done = null;
       Object.assign(s, { error: "", short: false, msg: msg || "" });
+      sessions[key] = s;
       draw();
     }
 
@@ -285,6 +288,7 @@
     }
     async function place(files, at) {
       let added = 0, failed = "", spare = 0;
+      if (s.rendering) return added;
       if (!isVideo && files.length > 1) { spare = files.length - 1; files = files.slice(0, 1); }
       for (const f of files) {
         const kind = f.type.indexOf("video/") === 0 ? "video" : f.type.indexOf("audio/") === 0 ? "audio" : "photo";
@@ -293,6 +297,7 @@
         if (files.length > 4) noteEl.textContent = "Adding " + (added + 1) + " of " + files.length;
         try {
           const read = await AH.readFile(f);
+          if (s.rendering) break; // the picture being rendered must not change under it
           if (isTemplate) s.files.push(read); else if (isVideo) slot.user = read; else usePhoto(read);
           added++;
         } catch (e) { failed = e.message; }
@@ -311,9 +316,10 @@
       const ver = n == null ? f.versions.length : Math.min(n, f.versions.length);
       const [orig, now] = await Promise.all([lib.url(f, 0), lib.url(f, ver)]);
       if (!here()) return;
+      if (!orig && !now) { s.msg = "This browser did not keep that picture."; return draw(); }
       const v = f.versions[ver - 1];
       slots[0].user = { kind: "photo", url: now || orig, name: f.name };
-      Object.assign(s, { file: f.id, ver, pic: { before: v ? orig : "", after: now || orig, alt: f.name }, done: v ? "mine" : null, pending: !!v && v.toolId !== tool.id, error: "", short: false, msg: "", fresh: false });
+      Object.assign(s, { file: f.id, ver, pic: { before: v ? orig : "", after: now || orig, alt: f.name }, done: v ? "mine" : null, pending: !!v && v.toolId !== tool.id, error: "", short: false, msg: editing.has(f.id) ? STILL : "", fresh: false });
       if (v && !s.pending && looks.length) { const i = looks.findIndex((_, k) => lookName(k) === v.look); s.look = i; }
       setAddress({ file: f.id, v: ver === f.versions.length ? "" : ver });
       drawStage();
@@ -347,6 +353,7 @@
     // ---------- making ----------
     async function work(from, label, job) {
       const input = users().length;
+      delete sessions[key]; // coming back mid render starts clean, so the same photo is not charged twice
       Object.assign(s, { rendering: true, error: "", short: false, msg: "" });
       drawBars();
       if (player) player.pause();
@@ -361,7 +368,9 @@
         s.rendering = false;
         s.error = e.full ? e.message : "That render failed. No credits used.";
         fx.stop(); cover.remove();
-        if (here()) drawBars();
+        const now = sessions[key];
+        if (!now || !now.files.length && !now.slots.some((x) => x.user)) sessions[key] = s;
+        if (here()) drawBars(); else AH.toast(s.error, "info");
         return null;
       }
     }
@@ -385,22 +394,25 @@
     }
     // from: which version to start with. 0 is the original.
     async function makePhoto(from) {
-      if (price > AH.credits.balance) { s.short = true; return drawBars(); }
+      const was = file();
+      if (was && editing.has(was.id)) { s.msg = STILL; return drawBars(); }
+      if (!AH.credits.hold(price)) { s.short = true; return drawBars(); }
+      if (was) editing.add(was.id);
       const p = pair(), user = slots[0].user, look = looks[s.look] ? lookName(s.look) : tool.title;
       const done = await work(pictureNow().after, "Rendering your photo", async () => {
-        const src = file() ? await lib.url(file(), from) : user.url;
+        const src = was ? await lib.url(was, from) : user.url;
         const [url] = await Promise.all([AH.previewLook(src, p.before, p.after), wait(1150)]);
-        const f = file() ? lib.adopt(s.file) : await lib.addPhoto({ name: user.name, url: user.url });
+        const f = was ? lib.adopt(was.id) : await lib.addPhoto({ name: user.name, url: user.url });
         const out = await lib.addVersion(f.id, { toolId: tool.id, look, from, url });
         URL.revokeObjectURL(url);
         return out;
       });
+      if (was) editing.delete(was.id);
+      AH.credits.settle(price, !!done);
       if (!done) return;
-      AH.credits.spend(price);
       AH.markGenerated(tool.id);
       AH.lib.addActivity(tool.title + " on " + done.out.name, done.out.listingId);
-      delete sessions[key];
-      if (!here()) { done.fx.stop(); return AH.toast(done.out.name + " is ready in My Library", "check"); }
+      if (!here()) { done.fx.stop(); if (page && page.shows(done.out.id)) page.openFile(done.out.id); return AH.toast(done.out.name + " is ready in My Library", "check"); }
       const typing = document.activeElement === document.body || ws.contains(document.activeElement);
       await openFile(done.out.id);
       if (!here()) return done.fx.stop();
@@ -423,8 +435,7 @@
           s.file = f.id;
           if (here()) setAddress({ file: f.id });
           AH.lib.addActivity("Made " + tool.title, f.listingId);
-        } catch (e) { s.msg = e.full ? e.message : lib.volatile; }
-        delete sessions[key];
+        } catch (e) { s.msg = e.full ? e.message : lib.volatile || "This video could not be saved."; }
       }
       if (!here()) return done.fx.stop();
       drawStage({ quiet: true });
@@ -514,13 +525,13 @@
     function panelHTML() {
       const l = active(), all = lib.listings(), files = l ? lib.filesIn(l.id) : [], recent = lib.files().filter((f) => !f.sample && !f.listingId).slice(0, 8);
       const used = new Set(isVideo ? users().map((x) => x.ref).concat(s.file) : [s.file]);
-      const thumb = (f) => '<button type="button" class="lthumb" data-file="' + esc(f.id) + '"' + (used.has(f.id) ? ' aria-current="true"' : "") + ' aria-label="' + esc(f.name + (f.look ? ", " + f.look : "")) + '"><img src="' + esc(lib.thumb(f)) + '" alt="" loading="lazy">' + (f.kind === "video" ? icon("play") : "") + "</button>";
+      const thumb = (f) => '<button type="button" class="lthumb" data-file="' + esc(f.id) + '"' + (used.has(f.id) ? ' aria-current="true"' : "") + ' aria-label="' + esc(f.name + (f.look ? ", " + f.look : "")) + '">' + AH.thumbHTML(f) + (f.kind === "video" ? icon("play") : "") + "</button>";
       return '<div class="pn-head"><label><span class="flabel">Listing</span><select class="select" data-listing>' + all.map((x) => '<option value="' + esc(x.id) + '"' + (l && x.id === l.id ? " selected" : "") + ">" + esc(x.name + (x.sample ? " (Sample)" : "")) + "</option>").join("") + "</select></label></div>" +
         '<div class="pn-body">' + (files.length ? '<div class="pgrid">' + files.map(thumb).join("") + "</div>" : '<p class="muted">No photos in this listing yet.</p>') +
         (recent.length ? "<h3>Recent</h3>" + '<div class="pgrid">' + recent.map(thumb).join("") + "</div>" : "") + "</div>" +
         '<div class="pn-foot"><button class="btn sm" type="button" data-padd>Add photos</button><button class="btn sm ghost pn-hide" type="button" data-phide>Hide panel</button></div>';
     }
-    const hidden = () => localStorage.getItem(PANEL_KEY) === "1";
+    const hidden = () => AH.pref(PANEL_KEY) === "1";
     function drawPanel() {
       const html = panelHTML();
       [panel, drawer && drawer.querySelector("[data-panel]")].forEach((el) => { if (el && el._html !== html) { const at = el.querySelector(".pn-body"), y = at ? at.scrollTop : 0; el.innerHTML = el._html = html; el.querySelector(".pn-body").scrollTop = y; } });
@@ -552,11 +563,11 @@
         if (!b || s.rendering) return;
         if (b.dataset.file) {
           const f = lib.file(b.dataset.file);
-          if (drawer && (!isVideo || need === 1)) drawer.close();
+          if (drawer && (!isVideo || need === 1 || f.kind === "video")) drawer.close();
           if (f.kind === "video") return f.toolId === tool.id ? openFile(f.id) : AH.go("#/t/" + encodeURIComponent(f.toolId) + AH.param({ file: f.id }));
           if (isVideo) addFromLibrary(f); else openFile(f.id);
         } else if (b.matches("[data-padd]")) AH.pickFiles("image/*", true, addToListing);
-        else if (b.matches("[data-phide]")) { localStorage.setItem(PANEL_KEY, "1"); drawPanel(); $id("panelBtn").focus(); }
+        else if (b.matches("[data-phide]")) { AH.pref(PANEL_KEY, "1"); drawPanel(); $id("panelBtn").focus(); }
       });
       el.addEventListener("change", (e) => { if (e.target.matches("[data-listing]")) { chosenListing = e.target.value; drawPanel(); drawBars(); const sel = (drawer || panel).querySelector("[data-listing]"); if (sel) sel.focus(); } });
     }
@@ -598,7 +609,7 @@
     });
     $id("panelBtn").addEventListener("click", () => {
       if (!matchMedia("(min-width: 1280px)").matches) return openDrawer();
-      localStorage.removeItem(PANEL_KEY); drawPanel(); panel.querySelector("select").focus();
+      AH.pref(PANEL_KEY, null); drawPanel(); panel.querySelector("select").focus();
     });
     onPanel(panel);
     AH.dropZone(ws, (files, e) => { const row = e.target.closest(".slot[data-i]"); place(files, row && files.length === 1 && !isTemplate ? Number(row.dataset.i) : null); });
@@ -611,11 +622,23 @@
     hdrTask.onclick = () => switcher();
     hdrListing.onclick = openDrawer;
 
-    const onLib = () => { if (here()) { drawPanel(); if (!s.rendering) drawBars(); } };
+    const onLib = () => {
+      if (!here()) return;
+      drawPanel();
+      if (s.rendering) return;
+      if (!s.file || file()) return drawBars();
+      // another tab deleted the file on the canvas
+      Object.assign(s, { file: "", ver: 0, pic: null, done: null, pending: false });
+      if (!isVideo) slots[0].user = null;
+      setAddress();
+      drawStage();
+      draw();
+    };
     const onCredits = () => { if (!here()) return; if (s.short && price <= AH.credits.balance) s.short = false; if (!s.rendering) drawBars(); };
     const onSize = () => { if (here()) drawPanel(); };
     window.addEventListener("ah:lib", onLib); window.addEventListener("ah:state", onCredits); window.addEventListener("resize", onSize);
-    leave = () => { window.removeEventListener("ah:lib", onLib); window.removeEventListener("ah:state", onCredits); window.removeEventListener("resize", onSize); if (player) player.pause(); leave = null; };
+    leave = () => { window.removeEventListener("ah:lib", onLib); window.removeEventListener("ah:state", onCredits); window.removeEventListener("resize", onSize); if (player) player.pause(); leave = page = null; };
+    page = { openFile, shows: (id) => here() && s.file === id && !s.rendering };
 
     // ---------- opening ----------
     const at = q.file && lib.file(q.file);

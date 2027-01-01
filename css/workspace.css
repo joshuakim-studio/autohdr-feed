@@ -298,6 +298,8 @@ body.is-home .foot { max-width: 1320px; margin: 56px auto 0; }
 .lib-side { position: sticky; top: calc(var(--hdr-h) + 24px); align-self: start; }
 .lib-side h1 { margin: 0 0 12px 12px; font-size: 20px; line-height: 28px; font-weight: 620; letter-spacing: -0.02em; }
 .lib-tabs { display: grid; gap: 2px; }
+.lib-warn { margin: 12px 0 0 12px; color: var(--soft); font-size: 13px; line-height: 20px; }
+.lib-warn:empty { display: none; }
 .lib-tabs a { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 12px; border-radius: 8px; color: var(--soft); font-weight: 550; text-decoration: none; }
 .lib-tabs a:hover { color: var(--ink); }
 .lib-tabs a[aria-current] { background: var(--field); color: var(--ink); }
@@ -345,7 +347,7 @@ body.is-home .foot { max-width: 1320px; margin: 56px auto 0; }
 @media (max-width: 1099px) {
   .lib { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .lib-side { position: static; }
-  .lib-side h1 { margin-left: 0; }
+  .lib-side h1, .lib-warn { margin-left: 0; }
   .lib-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .lib-tabs a { gap: 6px; flex: none; }
 }

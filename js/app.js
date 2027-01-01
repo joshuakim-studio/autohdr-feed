@@ -8,6 +8,7 @@
   let currentViewHash = null;
   let bgHash = null;
   let bgScroll = 0;
+  let heldHash = null; // an address the page behind a post asked for, used once the post closes
   let isInitial = true;
   AH.directPost = false;
 
@@ -18,6 +19,8 @@
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
     '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/notes">Design Notes</a></span></footer>';
+
+  const plain = (s) => { try { return decodeURIComponent(s || ""); } catch (e) { return ""; } };
 
   function setActiveNav(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -46,9 +49,9 @@
     AH.postOrder = null;
     let title = "AutoHDR · Create";
     if (path === "t" && seg[1]) {
-      const t = AH.tool(decodeURIComponent(seg[1]));
+      const t = AH.tool(plain(seg[1]));
       title = (t ? t.title : "Tool") + " · AutoHDR";
-      V.tool(root, { id: decodeURIComponent(seg[1]) });
+      V.tool(root, { id: plain(seg[1]) });
       setActiveNav("create");
     } else if (path === "library") {
       title = "My Library · AutoHDR";
@@ -71,8 +74,8 @@
       V.publish(root);
       setActiveNav("feed");
     } else if (path === "u" && seg[1]) {
-      title = decodeURIComponent(seg[1]) + " · AutoHDR";
-      V.creator(root, { name: seg[1] });
+      title = (plain(seg[1]) || "Creator") + " · AutoHDR";
+      V.creator(root, { name: plain(seg[1]) });
       setActiveNav("feed");
     } else {
       // #/, #/create, a filtered root link (#/?kind=...) and unknown routes all render Create.
@@ -118,7 +121,7 @@
         }
       }
       document.body.classList.add("is-post");
-      V.postOverlay(decodeURIComponent(seg[1] || ""));
+      V.postOverlay(plain(seg[1]));
       document.title = "Post · AutoHDR";
       isInitial = false;
       return;
@@ -126,12 +129,13 @@
     AH.directPost = false;
     if (bgHash) {
       const returnedToBg = h === bgHash;
-      const prevBg = bgHash, prevScroll = bgScroll;
-      bgHash = null;
+      const prevScroll = bgScroll, next = heldHash;
+      bgHash = heldHash = null;
       modalRoot.innerHTML = "";
       document.body.classList.remove("noscroll", "is-post");
       if (returnedToBg) {
         currentViewHash = h;
+        if (next) AH.setHash(next);
         syncCards();
         updateHeader();
         window.scrollTo({ top: prevScroll, behavior: "instant" });
@@ -145,12 +149,19 @@
   }
 
   // Change page without a new history entry: switching tools should not pile up behind Back.
-  AH.setHash = function (hash) { history.replaceState(history.state, "", hash); currentViewHash = hash; };
+  AH.setHash = function (hash) {
+    if (bgHash) { heldHash = hash; return; }
+    history.replaceState(history.state, "", hash);
+    currentViewHash = hash;
+  };
   AH.go = function (hash) {
     AH.setHash(hash);
     renderMain(hash);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
+
+  // A plain jump to #main would read as a route, so move the focus by hand.
+  document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); root.focus(); });
 
   // header back button
   const backBtn = document.getElementById("hdrBack");

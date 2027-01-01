@@ -10,13 +10,16 @@
 
   // ---------- demo credits ----------
   const START = 42;
-  let left = START;
-  try { const n = JSON.parse(localStorage.getItem(CREDIT_KEY)); if (Number.isInteger(n) && n >= 0 && n <= 100) left = n; } catch (e) {}
-  const setLeft = (n) => { left = n; try { localStorage.setItem(CREDIT_KEY, String(n)); } catch (e) {} say("ah:state"); };
+  const readLeft = () => { const n = Number(AH.pref(CREDIT_KEY) || START); return Number.isInteger(n) && n >= 0 && n <= 100 ? n : START; };
+  let left = readLeft(), held = 0;
+  const setLeft = (n) => { left = n; AH.pref(CREDIT_KEY, String(n)); say("ah:state"); };
+  // A render holds its price up front and settles at the end, so two jobs cannot promise the same credits
+  // and a failed or interrupted one costs nothing.
   AH.credits = {
     start: START, total: 100,
-    get balance() { return left; },
-    spend(n) { if (n > left) return false; if (n) setLeft(left - n); return true; },
+    get balance() { return Math.max(0, left - held); },
+    hold(n) { if (n > AH.credits.balance) return false; held += n; say("ah:state"); return true; },
+    settle(n, paid) { held -= n; setLeft(paid ? Math.max(0, left - n) : left); },
     reset() { setLeft(START); },
   };
 
@@ -57,21 +60,26 @@
   // A photo keeps its original and a list of versions: { toolId, look, from, src? }. `from` is the version it was made
   // from, 0 for the original. Records saved by earlier builds, and the samples, carry plain picture addresses.
   const upgrade = (f) => {
-    if (f.versions) return f;
+    if (Array.isArray(f.versions)) return f;
     const { after, toolId, look, status, ...rest } = f;
+    if (after && !rest.before) rest.before = after; // some early saves kept only the result
     return Object.assign(rest, f.kind === "video" ? { toolId, look, versions: [] } : { versions: after ? [{ toolId, look, from: 0, src: after }] : [] });
   };
   const SEEDS = SEED_FILES.map(upgrade);
   const seedOf = (id) => SEEDS.find((f) => f.id === id);
-  const list = (v) => (Array.isArray(v) ? v : []), map = (v) => (v && typeof v === "object" ? v : {});
-  let raw = {};
-  try { raw = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
-  const db = {
-    uploads: list(raw.uploads), files: list(raw.files).map(upgrade), removed: map(raw.removed), moves: map(raw.moves),
-    savedTools: list(raw.savedTools), activity: Array.isArray(raw.activity) ? raw.activity : seedActivity(),
-  };
+  const list = (v) => (Array.isArray(v) ? v.filter(Boolean) : []), map = (v) => (v && typeof v === "object" ? v : {});
+  let db, unsaved = false; // unsaved: the last write failed, so this tab holds the only copy
+  function load() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    db = {
+      uploads: list(raw.uploads), files: list(raw.files).map(upgrade), removed: map(raw.removed), moves: map(raw.moves),
+      savedTools: list(raw.savedTools), activity: Array.isArray(raw.activity) ? list(raw.activity) : seedActivity(),
+    };
+  }
+  load();
   function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { AH.lib.volatile = VOLATILE; }
+    try { localStorage.setItem(KEY, JSON.stringify(db)); unsaved = false; } catch (e) { unsaved = true; AH.lib.volatile = VOLATILE; }
     say("ah:lib");
   }
   const newId = (prefix) => prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -80,8 +88,8 @@
   const mem = new Map(), urls = {}, key = (id, part) => "lib-" + id + "-" + part;
   async function put(k, blob) {
     if (urls[k]) delete urls[k]; // pictures already on screen keep the old address
-    try { const v = await AH.pack(blob); await AH.idb("readwrite", (s) => s.put(v, k)); mem.delete(k); }
-    catch (e) { mem.set(k, blob); AH.lib.volatile = VOLATILE; }
+    try { const v = await AH.pack(blob); await AH.idb("readwrite", (s) => s.put(v, k)); mem.delete(k); return true; }
+    catch (e) { mem.set(k, blob); AH.lib.volatile = VOLATILE; return false; }
   }
   async function urlFor(k) {
     if (urls[k]) return urls[k];
@@ -103,6 +111,14 @@
     try { await put(k, await shrink(url, 360)); await urlFor(k); } catch (e) {}
   }
 
+  // Small pictures this tab has not opened yet.
+  function loadThumbs() {
+    const wanted = db.files.map((f) => key(f.id, "t")).filter((k) => !urls[k] && !mem.has(k));
+    if (!wanted.length) return Promise.resolve();
+    return AH.idb("readonly", (s) => { let rq; wanted.forEach((k) => { rq = s.get(k); const r = rq; r.addEventListener("success", () => { const b = AH.unpack(r.result); if (b) urls[k] = URL.createObjectURL(b); }); }); return rq; })
+      .catch(() => { AH.lib.volatile = VOLATILE; });
+  }
+
   // ---------- views over the facts ----------
   function view(f) {
     const last = f.versions[f.versions.length - 1], seed = !!seedOf(f.id);
@@ -118,7 +134,7 @@
   const placeName = (id) => { const l = id && AH.lib.listing(id); return l ? " in " + l.name : ""; };
 
   AH.lib = {
-    limits: LIMITS, volatile: "",
+    limits: LIMITS, full: FULL, volatile: "",
 
     listings() {
       return db.uploads.map((l) => ({ id: l.id, name: l.name, created: l.created, sample: false }))
@@ -159,17 +175,18 @@
       return view(f);
     },
     async addVersion(id, { toolId, look, from, url }) {
-      const f = own(id), n = f.versions.length + 1;
+      const n = own(id).versions.length + 1;
       await put(key(id, "v" + n), await blobOf(url));
       await setThumb(id, url);
+      const f = own(id); // read again: another tab may have saved meanwhile
       f.versions.push({ toolId, look, from: from || 0 });
       persist();
       return view(f);
     },
     async setVersion(id, n, { look, url }) {
-      const f = own(id), v = f.versions[n - 1];
       await put(key(id, "v" + n), await blobOf(url));
-      if (n === f.versions.length) await setThumb(id, url);
+      if (n === own(id).versions.length) await setThumb(id, url);
+      const f = own(id), v = f.versions[n - 1];
       v.look = look; delete v.src;
       persist();
       return view(f);
@@ -186,9 +203,8 @@
     },
     // A video keeps the files it was made from, and is rebuilt from them.
     async addVideo({ id, toolId, look, name, inputs }) {
-      let f = id && own(id);
-      if (!f && AH.lib.room() < 1) throw Object.assign(new Error(FULL), { full: true });
-      const kept = [], vid = f ? f.id : newId("f");
+      const vid = id && own(id) ? id : newId("f"), kept = [];
+      if (vid !== id && AH.lib.room() < 1) throw Object.assign(new Error(FULL), { full: true });
       for (let i = 0; i < inputs.length; i++) {
         const x = inputs[i];
         if (!x) { kept.push(null); continue; }
@@ -199,6 +215,7 @@
       }
       const face = inputs.find((x) => x && (x.kind === "photo" || x.poster));
       if (face) await setThumb(vid, face.poster || face.url);
+      let f = own(vid);
       if (!f) { f = { id: vid, listingId: null, name, kind: "video", created: new Date().toISOString(), versions: [] }; db.files.unshift(f); }
       Object.assign(f, { toolId, look, inputs: kept });
       persist();
@@ -254,10 +271,36 @@
     },
   };
 
-  // Small pictures are ready before the first screen draws, unless the browser is slow to open its storage.
-  const wanted = db.files.map((f) => key(f.id, "t"));
-  if (wanted.length) {
-    const thumbs = AH.idb("readonly", (s) => { let rq; wanted.forEach((k) => { rq = s.get(k); const r = rq; r.addEventListener("success", () => { const b = AH.unpack(r.result); if (b) urls[k] = URL.createObjectURL(b); }); }); return rq; }).catch(() => {});
-    AH.ready = Promise.all([AH.ready, Promise.race([thumbs, new Promise((r) => setTimeout(r, 2500))])]);
+  // Another tab saved: take its facts, and let go of pictures it has replaced.
+  window.addEventListener("storage", (e) => {
+    if (e.key === CREDIT_KEY) { left = readLeft(); say("ah:state"); }
+    if (e.key !== KEY || unsaved) return;
+    const was = new Map(db.files.map((f) => [f.id, JSON.stringify(f.versions)]));
+    load();
+    db.files.filter((f) => was.has(f.id) && was.get(f.id) !== JSON.stringify(f.versions))
+      .forEach((f) => Object.keys(urls).filter((k) => k.startsWith(key(f.id, ""))).forEach((k) => { delete urls[k]; }));
+    loadThumbs().then(() => say("ah:lib"));
+  });
+
+  // Earlier builds kept whole pictures in localStorage, which fills it. Move them in with the others.
+  async function moveInline() {
+    const inline = (u) => /^data:/.test(u || "");
+    for (const { id, before, versions } of db.files.slice()) {
+      const parts = [["o", before]].concat(versions.map((v, i) => ["v" + (i + 1), v.src])).filter(([, u]) => inline(u));
+      if (!parts.length) continue;
+      try {
+        for (const [part, u] of parts) if (!(await put(key(id, part), await blobOf(u)))) return;
+        await setThumb(id, parts[parts.length - 1][1]);
+      } catch (e) { continue; }
+      const f = own(id);
+      if (!f) continue;
+      if (inline(f.before)) delete f.before;
+      f.versions.forEach((v) => { if (inline(v.src)) delete v.src; });
+      persist();
+    }
   }
+
+  // Small pictures are ready before the first screen draws, unless the browser is slow to open its storage.
+  AH.ready = Promise.all([AH.ready, Promise.race([loadThumbs(), new Promise((r) => setTimeout(r, 2500))])]);
+  AH.ready.then(moveInline);
 })();

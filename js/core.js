@@ -15,10 +15,21 @@
     likes: {}, saves: {}, ratings: {}, follows: {}, generates: {},
     myPosts: [], xp: 0, streak: 0, lastDay: "", challengeDay: "",
   };
-  let state;
-  try { state = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
-  catch (e) { state = Object.assign({}, DEFAULTS); }
-  for (const k of Object.keys(DEFAULTS)) if (state[k] == null) state[k] = DEFAULTS[k];
+  const state = {};
+  function load() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    Object.keys(DEFAULTS).forEach((k) => { state[k] = saved[k] == null ? DEFAULTS[k] : saved[k]; });
+  }
+  load();
+  // A browser can block storage outright, so every read and write is allowed to fail. null removes the value.
+  AH.pref = function (key, value) {
+    try {
+      if (value === undefined) return localStorage.getItem(key);
+      if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+    } catch (e) {}
+    return null;
+  };
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
@@ -105,13 +116,20 @@
       return missing ? null : live;
     }).filter(Boolean);
   }
-  AH.ready = (function () {
-    const keys = Array.from(new Set(JSON.stringify(state.myPosts).match(/idb:[\w-]+/g) || [])).map((k) => k.slice(4));
+  function loadFiles() {
+    const keys = Array.from(new Set(JSON.stringify(state.myPosts).match(/idb:[\w-]+/g) || [])).map((k) => k.slice(4)).filter((k) => !fileUrls[k]);
     if (!keys.length) { refreshMine(); return Promise.resolve(); }
-    const load = Promise.all(keys.map((k) => idb("readonly", (s) => s.get(k))
+    const read = Promise.all(keys.map((k) => idb("readonly", (s) => s.get(k))
       .then((v) => { const b = AH.unpack(v); if (b) fileUrls[k] = URL.createObjectURL(b); }).catch(() => {})));
-    return Promise.race([load, new Promise((r) => setTimeout(r, 2500))]).then(refreshMine);
-  })();
+    return Promise.race([read, new Promise((r) => setTimeout(r, 2500))]).then(refreshMine);
+  }
+  AH.ready = loadFiles();
+  // Another tab saved: take its version, or the next save here would undo it.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    load();
+    loadFiles().then(() => window.dispatchEvent(new CustomEvent("ah:state")));
+  });
   async function storeFiles(post) {
     const urls = new Set();
     JSON.stringify(post, (k, v) => { if (typeof v === "string" && v.indexOf("blob:") === 0) urls.add(v); return v; });
@@ -121,8 +139,11 @@
       const key = post.id + "-" + n++;
       ref[url] = "idb:" + key;
       fileUrls[key] = url;
-      try { const v = await AH.pack(await (await fetch(url)).blob()); await idb("readwrite", (s) => s.put(v, key)); }
-      catch (e) { kept = false; }
+      try {
+        const blob = await (await fetch(url)).blob(), v = await AH.pack(blob);
+        fileUrls[key] = URL.createObjectURL(blob); // its own address: the library may let go of the first one
+        await idb("readwrite", (s) => s.put(v, key));
+      } catch (e) { kept = false; }
     }
     return { kept, saved: JSON.parse(JSON.stringify(post), (k, v) => (typeof v === "string" && ref[v]) || v) };
   }
@@ -247,7 +268,7 @@
   AH.scoreOf = function (item) { return AH.likesOf(item) + AH.ratingOf(item) * 10; };
   // Recreates: how often others tried your look. The starter kit has no recreate events, so
   // this prototype derives a stable estimate from the sample feed metrics (likes / 5 +
-  // rating count) for demo display only. In production this would count Recreate taps per post.
+  // rating count) for demo display only. In production this would count Recreates per post.
   AH.recreatesOf = function (item) {
     if (!item) return 0;
     return Math.round((Number(item.likes) || 0) / 5 + (Number(item.ratingCount) || 0));
