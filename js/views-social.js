@@ -391,7 +391,7 @@
         (isShoot && assets.length > 1 ? '<h3>In this shoot</h3>' + '<div class="rel-list">' + assets.map((a, i) => {
           const at = AH.tool(a.toolId);
           return '<button class="relrow" type="button" data-asset="' + i + '"><span class="rth"><img src="' + esc(a.poster || a.src) + '" alt="" loading="lazy"></span>' +
-            "<span><b>" + esc(at ? at.title : "Result") + "</b><span>" + (a.kind === "video" ? "Video" : "Photo") + " · " + esc(post.author) + "</span></span></button>";
+            "<span><b>" + esc(at ? at.title : "Result") + "</b><span>" + (a.kind === "video" ? "Video" : "Photo") + "</span></span></button>";
         }).join("") + "</div>" : "") +
         (related.length ? "<h3>More like this</h3>" + '<div class="rel-list">' + related.map((r) => {
           const rt = AH.tool(r.toolId);

@@ -188,7 +188,7 @@
       body.className = "cb-body";
       if (mode === "listing") {
         form = AH.batchForm(body, { look: q.look, onChange: (d) => {
-          if (d.photos.length) picture({ before: "", after: d.photos[0].url, alt: d.photos[0].name });
+          if (d.photos.length) picture({ before: "", after: d.photos[0].url, alt: d.photos[0].name, tags: false });
           else picture(pairPicture(AH.tool(d.toolId)));
         } });
         return;

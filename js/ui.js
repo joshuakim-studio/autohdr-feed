@@ -179,6 +179,11 @@
     for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (light(photo, fix(m)) < want) a = m; else b = m; }
     return fix(a);
   };
+  // Deep shadows stay close to neutral, so an example without dark tones cannot tint them.
+  const neutral = (luts) => luts.map((l) => l.map((v, x) => {
+    const mid = (luts[0][x] + luts[1][x] + luts[2][x]) / 3;
+    return mid + (v - mid) * Math.min(1, 0.25 + x / 85);
+  }));
   AH.previewLook = async function (photoUrl, before, after) {
     const img = await loadImg(photoUrl);
     const c = canvasOf(img.naturalWidth, img.naturalHeight), g = c.getContext("2d", { willReadFrequently: true });
@@ -187,7 +192,7 @@
     try {
       const pair = before && before !== after;
       const to = curves(await loadImg(after)), own = curves(img), from = pair ? curves(await loadImg(before)) : own;
-      luts = settle([0, 1, 2].map((ch) => matchLut(from[ch], to[ch], pair ? 0.9 : 0.5)), own, to);
+      luts = neutral(settle([0, 1, 2].map((ch) => matchLut(from[ch], to[ch], pair ? 0.9 : 0.5)), own, to));
     } catch (e) { // opened from disk: the example's pixels cannot be read, so use a gentle contrast curve
       const s = new Uint8ClampedArray(256);
       for (let v = 0; v < 256; v++) s[v] = v + 14 * Math.sin((v / 255 - 0.25) * Math.PI);
