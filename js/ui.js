@@ -79,6 +79,9 @@
   // ---------- visitor files ----------
   const UNREADABLE = "This browser cannot open that file. Add a JPG, PNG or MP4.";
   const RAW = "This browser cannot open RAW files. Add a JPG or PNG.", isRaw = (f) => /\.(cr2|cr3|crw|nef|nrw|arw|dng|raf|rw2|orf|pef|srw|3fr|iiq|raw)$/i.test(f.name || "");
+  // Some systems give a file no type, so its name decides then.
+  const EXT = { image: /\.(jpe?g|png|webp|gif|avif|hei[cf]|tiff?|bmp)$/i, video: /\.(mp4|m4v|mov|webm|mkv|avi)$/i, audio: /\.(mp3|m4a|wav|aac)$/i };
+  AH.fileKind = (f) => (f.type ? f.type.split("/")[0] : isRaw(f) ? "image" : Object.keys(EXT).find((k) => EXT[k].test(f.name)) || "");
   const loadImg = (src) => new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -120,8 +123,8 @@
     });
   };
   AH.readFile = function (file) {
-    if (file.type.indexOf("video/") === 0) return AH.readVideo(file);
-    if (file.type.indexOf("audio/") === 0) return Promise.resolve({ kind: "audio", url: URL.createObjectURL(file), name: file.name });
+    if (AH.fileKind(file) === "video") return AH.readVideo(file);
+    if (AH.fileKind(file) === "audio") return Promise.resolve({ kind: "audio", url: URL.createObjectURL(file), name: file.name });
     return AH.readPhoto(file);
   };
   AH.dropZone = function (el, onFiles) {

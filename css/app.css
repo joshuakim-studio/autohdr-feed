@@ -822,7 +822,8 @@ button.avatar.me { border: 0; cursor: pointer; font-family: inherit; }
   .hdr-in { padding: 0 12px; gap: 8px; }
   .hdr-nav { display: none; }
   .hdr-upload-txt, .pill.credits .long { display: none; }
-  .btn.sm.hdr-upload { min-height: 40px; width: 40px; padding: 0; overflow: hidden; transition: width 0.18s ease, margin 0.18s ease, opacity 0.18s ease, visibility 0.18s; }
+  .btn.sm.hdr-upload { min-height: 40px; width: 40px; padding: 0; overflow: hidden; }
+  body.is-home.strip-watched .hdr-upload { transition: width 0.18s ease, margin 0.18s ease, opacity 0.18s ease, visibility 0.18s; }
   body.is-home.strip-in-view .hdr-upload:not(:focus-visible) { width: 0; margin-left: -8px; border-width: 0; opacity: 0; visibility: hidden; } /* the upload strip is in view */
   .pill.credits { height: 40px; }
   button.avatar.me { width: 40px; height: 40px; }

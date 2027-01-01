@@ -141,7 +141,9 @@
       '<div id="catalog"></div><div id="below">' + belowHTML() + "</div>";
     const hero = root.querySelector("#hero"), frame = root.querySelector("#heroFrame"), body = root.querySelector("#cbBody"), catalog = root.querySelector("#catalog"), below = root.querySelector("#below");
     let cmp = null, shown = "", form = null;
-    document.body.classList.add("strip-in-view"); // until the watcher below says otherwise, so the + does not blink
+    // The + starts hidden and only moves once the watcher below has reported, so it does not blink on arrival.
+    document.body.classList.add("strip-in-view");
+    document.body.classList.remove("strip-watched");
 
     // ---------- the picture ----------
     function picture(o) {
@@ -218,7 +220,7 @@
     function watchStrip() {
       const px = (s) => document.querySelector(s).offsetHeight;
       if (watcher) watcher.disconnect();
-      watcher = new IntersectionObserver((list) => document.body.classList.toggle("strip-in-view", list[list.length - 1].isIntersecting),
+      watcher = new IntersectionObserver((list) => { document.body.classList.toggle("strip-in-view", list[list.length - 1].isIntersecting); document.body.classList.add("strip-watched"); },
         { rootMargin: -px(".hdr") + "px 0px " + -px("#bnav") + "px 0px", threshold: 0.5 });
       watcher.observe(body.querySelector(".cb-drop"));
     }
@@ -282,7 +284,7 @@
     }
     function bring(files) {
       if (mode === "listing") return form.add(files);
-      if (mode === "photo" && files.length > 1) { setMode("listing"); AH.setHash("#/?mode=listing"); return form.add(files); }
+      if (mode === "photo" && files.length > 1) { setMode("listing"); AH.setHash("#/?mode=listing"); body.querySelector(".cb-drop").focus({ preventScroll: true }); return form.add(files); }
       const to = target(), extra = to.one ? files.length - 1 : 0;
       if (extra) AH.toast(to.name + " takes 1 " + to.one + ". " + extra + (extra === 1 ? " was" : " were") + " left out.", "info");
       AH.handoff = { toolId: to.tool.id, files: to.one ? files.slice(0, 1) : files };
@@ -312,12 +314,13 @@
       const files = Array.from(list || []);
       if (!files.length) return;
       const clip = mode !== "listing" && target().one === "clip";
-      const fit = files.filter((f) => f.type.startsWith(clip ? "video/" : "image/"));
+      const fit = files.filter((f) => AH.fileKind(f) === (clip ? "video" : "image"));
       const skipped = files.length - fit.length;
       if (!fit.length) { AH.toast(clip ? target().name + " takes a video clip." : mode === "listing" ? "Full Listing takes photos only." : "Only photos can be dropped here.", "info"); return; }
       if (skipped) AH.toast(skipped + (skipped === 1 ? " file was" : " files were") + " left out. " + (clip ? "Video" : "Photos") + " only.", "info");
       bring(fit);
     }
+    matchMedia("(max-width: 760px)").addEventListener("change", watchStrip, sig); // the bottom nav comes and goes here
     document.addEventListener("dragenter", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); depth++; showDrop(true); }, sig);
     document.addEventListener("dragover", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (!depth) { depth = 1; showDrop(true); } }, sig);
     document.addEventListener("dragleave", (e) => { if (blocked(e) || !hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) showDrop(false); }, sig);

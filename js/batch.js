@@ -105,8 +105,8 @@
     async function add(files) {
       if (draft.busy) return;
       const left = AH.lib.limits.batch - draft.photos.length, room = AH.lib.room() - draft.photos.length, notes = [];
-      const video = files.filter((f) => /^(video|audio)\//.test(f.type)).length;
-      files = files.filter((f) => !/^(video|audio)\//.test(f.type));
+      const still = files.filter((f) => !/^(video|audio)$/.test(AH.fileKind(f))), video = files.length - still.length;
+      files = still;
       if (video) notes.push("Full Listing takes photos only.");
       if (files.length > left) notes.push("50 photos per batch.");
       if (files.length > room) notes.push(AH.lib.full);
@@ -181,6 +181,8 @@
     const d = AH.dialog(into ? "Add photos to " + into.name : "New listing", '<div data-form></div>', "up-dlg");
     const form = AH.batchForm(d.querySelector("[data-form]"), { listingId: o.listingId, onDone: () => d.close() });
     if (o.files) form.add(o.files);
+    // The header + may have stepped aside meanwhile; the upload strip is then the place to return to.
+    d.addEventListener("close", () => { const strip = document.querySelector(".cb-drop"); if (strip && document.activeElement === document.body) strip.focus({ preventScroll: true }); });
   };
 
   // Every finished photo of a listing in one ZIP, unedited ones left out.

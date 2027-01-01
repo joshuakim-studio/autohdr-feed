@@ -291,7 +291,7 @@
       if (s.rendering) return added;
       if (!isVideo && files.length > 1) { spare = files.length - 1; files = files.slice(0, 1); }
       for (const f of files) {
-        const kind = f.type.indexOf("video/") === 0 ? "video" : f.type.indexOf("audio/") === 0 ? "audio" : "photo";
+        const type = AH.fileKind(f), kind = type === "video" || type === "audio" ? type : "photo";
         const slot = isTemplate ? null : at != null ? slots[at] : slots.find((x) => !x.user && x.kind === kind) || (need === 1 ? slots[0] : null);
         if (isTemplate ? s.files.length >= need || kind !== "photo" : !slot || slot.kind !== kind) { spare++; continue; }
         if (files.length > 4) noteEl.textContent = "Adding " + (added + 1) + " of " + files.length;

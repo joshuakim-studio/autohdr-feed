@@ -231,7 +231,7 @@
   };
   AH.param = function (obj) {
     const sp = new URLSearchParams();
-    Object.keys(obj).forEach((k) => { if (obj[k] != null && obj[k] !== "" && obj[k] !== "all" && obj[k] !== "any") sp.set(k, obj[k]); });
+    Object.keys(obj).forEach((k) => { if (obj[k] != null && obj[k] !== "" && (obj[k] !== "all" || k === "mode") && obj[k] !== "any") sp.set(k, obj[k]); });
     const s = sp.toString();
     return s ? "?" + s : "";
   };
