@@ -210,7 +210,7 @@
   }
 
   async function clearAll() {
-    [KEY, USE_KEY, "ah_credits_v1", "ah_library_v1", CLEAR_KEY, "ah_panel_hidden"].forEach((k) => AH.pref(k, null));
+    [KEY, USE_KEY, "ah_credits_v1", "ah_library_v1", CLEAR_KEY, "ah_city", "ah_panel_hidden"].forEach((k) => AH.pref(k, null));
     await new Promise((ok) => {
       let done = false;
       const fin = () => { if (!done) { done = true; ok(); } };

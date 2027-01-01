@@ -298,6 +298,7 @@
     const mine = AH.lib.listings().filter((l) => !l.sample).slice(0, 4);
     const fresh = AH.feedAll().filter((f) => !f.mine && f.kind !== "shoot").sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1)).slice(0, 6);
     return (mine.length ? '<section class="home-sec"><div class="sec-head"><h2>Your listings</h2><a href="#/library?tab=listings">See all</a></div><div class="lrow">' + mine.map(AH.listingCardHTML).join("") + "</div></section>" : "") +
+      AH.featuredHTML() +
       '<section class="home-sec"><div class="sec-head"><h2>Fresh from the community</h2><a href="#/feed">Open the feed</a></div><div class="fgrid">' + fresh.map((f) => AH.fcardHTML(f)).join("") + "</div></section>" +
       AH.sceneHTML();
   }

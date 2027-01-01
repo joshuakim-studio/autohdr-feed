@@ -1,4 +1,4 @@
-/* Views: Live Feed, post modal, Leaders, Creator, Publish, Design Notes. */
+/* Views: Live Feed, post modal, Creator, Publish, Design Notes. */
 (function () {
   const AH = window.AH;
   const esc = AH.esc;
@@ -6,60 +6,6 @@
   const V = (AH.views = AH.views || {});
 
   const KIND_BADGE = { photo: "Photo", video: "Video", shoot: "Shoot" };
-
-  // Client-facing specialty tags, derived only from the dataset categories of a creator's
-  // real posts and tools. Subject tags (Twilight, Interiors, Video tours) beat style tags
-  // (Cinematic) so a client sees what kind of work the creator actually makes.
-  const SPEC_RULES = [
-    [/^(twilight|day to night)$/i, "Twilight"],
-    [/^golden hour$/i, "Golden hour"],
-    [/^(exterior|architecture|luxury homes|basic homes|coastal|construction)$/i, "Exteriors"],
-    [/^interior$/i, "Interiors"],
-    [/^(people|actors|lifestyle)$/i, "Lifestyle"],
-    [/^cars$/i, "Cars"],
-    [/^trendy reels$/i, "Reels"],
-    [/^(dynamic workflow|video input|transitions|speed ramps|tracking|push in|parallax|slider|tilt up|gimbal|arrival|storyboard|loop|timelapse|composite|audio|audio input|six photos|weather|curve)$/i, "Video tours"],
-    [/^(cinematic|cinematic grade|creative|black & white|natural light|moody)$/i, "Cinematic"],
-  ];
-  function specTags(name, range, builder) {
-    const counts = new Map();
-    const kinds = { video: 0, photo: 0 };
-    AH.feedAll().forEach((it) => {
-      const t = it.toolId ? AH.tool(it.toolId) : null;
-      const mine = it.author === name || (t && t.creator === name);
-      if (!mine || !t) return;
-      const w = AH.inWindow(it, range) ? 2 : 1;
-      if (t.kind === "video" || t.kind === "templates") kinds.video += w; else kinds.photo += w;
-      (t.categories || []).forEach((c) => {
-        for (const pair of SPEC_RULES) {
-          if (pair[0].test(String(c).trim())) { counts.set(pair[1], (counts.get(pair[1]) || 0) + w); break; }
-        }
-      });
-    });
-    const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((e) => e[0]);
-    const subject = ranked.filter((x) => x !== "Cinematic");
-    const tags = subject.length ? subject : ranked;
-    const kindTag = kinds.video > kinds.photo ? "Video tours" : (kinds.video + kinds.photo ? "HDR photos" : "");
-    if (builder) return (["Tool builder"].concat(tags[0] ? [tags[0]] : (kindTag ? [kindTag] : []))).slice(0, 2);
-    if (!tags.length) return kindTag ? [kindTag] : [];
-    return tags.slice(0, 2);
-  }
-
-  // Prototype inquiry dialog. It never sends a message and invents no contact details.
-  function openInquiry(name) {
-    const dlg = document.createElement("dialog");
-    dlg.className = "moment inquire";
-    dlg.setAttribute("aria-label", "Request a shoot (demo)");
-    dlg.innerHTML = '<div class="inq-ic">' + icon("sparkle") + "</div>" +
-      "<h2>Request a shoot <span>(demo)</span></h2>" +
-      '<p class="inq-lead">Prototype preview: no message was sent and no contact details are stored.</p>' +
-      "<p>In the live product this would open a short brief for <b>" + esc(name) + "</b>: the location, the date, and the rooms or exterior shots you need.</p>" +
-      '<div class="mo-act"><button class="btn white" type="button" data-close>Got it</button></div>';
-    document.body.appendChild(dlg);
-    dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
-    dlg.addEventListener("close", () => dlg.remove());
-    dlg.showModal();
-  }
 
   // Recreate opens the same tool with the same inputs. A whole shoot opens Full Listing with the look it used most.
   function recreateHref(it) {
@@ -69,7 +15,7 @@
     return "#/?mode=listing&look=" + encodeURIComponent(Object.keys(n).sort((x, y) => n[y] - n[x])[0] || "model-iris");
   }
   // Feed and Leaderboard are two views of one community.
-  const switchHTML = (now, title) => '<h1 class="sr">' + title + '</h1><nav class="seg comm-switch" aria-label="Community">' +
+  const switchHTML = AH.switchHTML = (now, title) => '<h1 class="sr">' + title + '</h1><nav class="seg comm-switch" aria-label="Community">' +
     [["feed", "Feed"], ["leaders", "Leaderboard"]].map(([id, label]) => '<a href="#/' + id + '"' + (id === now ? ' aria-current="page"' : "") + ">" + label + "</a>").join("") + "</nav>";
 
   // ---------------------------------------------------------------- feed card
@@ -229,7 +175,7 @@
       spotHTML = '<section class="spotlight" aria-label="Weekly spotlight">' +
         '<div class="spot-main" data-open="' + esc(topWeek.id) + '">' +
         '<img class="spot-bg" src="' + esc(AH.mediaThumb(topWeek).src) + '" alt=""><div class="spot-grad"></div>' +
-        '<div class="spot-body"><span class="spot-kicker">' + icon("crown", "sm") + "Weekly #1, locks in " + AH.cdHTML("week") + "</span>" +
+        '<div class="spot-body"><span class="spot-kicker">' + icon("crown", "sm") + "Weekly #1, closes in " + AH.cdHTML("week") + "</span>" +
         '<h2><a href="#/post/' + encodeURIComponent(topWeek.id) + '">' + esc(tt ? tt.title : topWeek.title) + "</a></h2>" +
         '<div class="spot-meta">' + AH.avatarHTML(topWeek.author) + "<span>" + esc(topWeek.author) + ", " + AH.likesOf(topWeek).toLocaleString("en-US") + " likes</span></div>" +
         '<div class="spot-actions">' + (topWeek.kind === "shoot"
@@ -260,7 +206,7 @@
       ? '<section class="lane" aria-label="First posts"><div class="lane-head"><h2>First posts</h2><p>New photographers stay here until their fourth post.</p></div><div class="mw-strip">' + daily + first.map(AH.miniCardHTML).join("") + "</div></section>"
       : "";
 
-    const railHTML = '<aside class="rail"><div class="railcard"><h3>This week\'s leaders <a href="#/leaders">See all</a></h3><div class="sub">Ranked by recreates. Awards lock in ' + AH.cdHTML("week") + "</div>" +
+    const railHTML = '<aside class="rail">' + AH.hireRailHTML() + '<div class="railcard"><h3>This week\'s leaders <a href="#/leaders">See all</a></h3><div class="sub">Ranked by recreates. Boards close in ' + AH.cdHTML("week") + "</div>" +
       AH.leaderboard("week").slice(0, 5).map((c, i) => '<a class="rrow" href="#/u/' + encodeURIComponent(c.name) + '"><span class="rrank">' + (i + 1) + "</span>" + AH.avatarHTML(c.name) +
         '<span class="rname">' + esc(c.name) + '</span><span class="rpts">' + c.recreates.toLocaleString("en-US") + " rec</span></a>").join("") + "</div>" + daily + "</aside>";
 
@@ -354,7 +300,7 @@
 
     function thumbsHTML() {
       if (!isShoot || assets.length < 2) return "";
-      return '<div class="pthumbs">' + assets.map((a, i) => '<button class="pthumb ' + (i === sel ? "active" : "") + '" type="button" data-asset="' + i + '"><img src="' + esc(a.poster || a.src) + '" alt="" loading="lazy"></button>').join("") + "</div>";
+      return '<div class="pthumbs">' + assets.map((a, i) => '<button class="pthumb ' + (i === sel ? "active" : "") + '" type="button" data-asset="' + i + '" aria-label="Show ' + (i + 1) + " of " + assets.length + '"><img src="' + esc(a.poster || a.src) + '" alt="" loading="lazy"></button>').join("") + "</div>";
     }
 
     function infoHTML(it) {
@@ -466,199 +412,6 @@
     render();
   };
 
-  // ---------------------------------------------------------------- LEADERS
-  V.leaders = function (root) {
-    const q = AH.query();
-    const range = ["today", "week", "month", "all"].includes(q.range) ? q.range : "week";
-    const table = AH.leaderboard(range);
-    const toolC = AH.toolCreators(range);
-    const rec = AH.records();
-    const label = { today: "Today", week: "This week", month: "This month", all: "All time" }[range];
-    const avgShort = (c) => (c.avg ? c.avg.toFixed(1) + " avg" : "unrated");
-    const tabHref = (r) => "#/leaders" + (r === "week" ? "" : "?range=" + r);
-    const hof = new Set(AH.leaderboard("all").slice(0, 3).map((c) => c.name));
-
-    // The top three by Recreates lead the page, then four spotlight roles. Seven places, seven different creators.
-    const used = new Set();
-    const take = (arr) => { const c = arr.find((x) => !used.has(x.name)) || null; if (c) used.add(c.name); return c; };
-    const top3 = table.slice(0, 3);
-    top3.forEach((c) => used.add(c.name));
-    let newcomer = take(table.filter((c) => AH.isNewcomer(c.name)));
-    if (!newcomer) {
-      // No newcomer posted in this range yet, so fall back to the newest newcomer post on the board.
-      const latest = AH.feedAll().filter((it) => AH.isNewcomer(it.author) && !used.has(it.author))
-        .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))[0];
-      if (latest) {
-        const fallback = AH.creatorTable(AH.feedAll().filter((it) => it.author === latest.author))[0];
-        if (fallback && !used.has(fallback.name)) { newcomer = fallback; used.add(fallback.name); }
-      }
-    }
-    const newcomer2 = take(table.filter((c) => AH.isNewcomer(c.name))) || take(table);
-    const toolTop = take(toolC) || take(table);
-    const toolSecond = take(toolC) || take(table);
-    const toolNames = new Set(toolC.map((c) => c.name));
-
-    // Real works by a creator: posts they made, or results built with their tools.
-    // In-range works come first, then all time, most recreated first. Never repeats an image.
-    // With `shown`, pictures already used by another card on the page go last.
-    function sampleList(name, shown) {
-      const pool = AH.feedAll().filter((it) => {
-        if (it.author === name) return true;
-        const t = it.toolId ? AH.tool(it.toolId) : null;
-        return !!(t && t.creator === name);
-      });
-      const inR = [], rest = [];
-      pool.forEach((it) => (AH.inWindow(it, range) ? inR : rest).push(it));
-      const rank = (a, b) => AH.recreatesOf(b) - AH.recreatesOf(a) || AH.scoreOf(b) - AH.scoreOf(a);
-      inR.sort(rank); rest.sort(rank);
-      const list = [], seen = new Set();
-      for (const it of inR.concat(rest)) {
-        const th = AH.mediaThumb(it);
-        if (!th || !th.src || seen.has(th.src)) continue;
-        seen.add(th.src);
-        const t = it.toolId ? AH.tool(it.toolId) : null;
-        list.push({ id: it.id, src: th.src, title: it.title || (t ? t.title : "Work") });
-        if (list.length === 2 && !shown) break;
-      }
-      if (!shown) return list;
-      const two = list.filter((x) => !shown.has(x.src)).concat(list.filter((x) => shown.has(x.src))).slice(0, 2);
-      two.forEach((x) => shown.add(x.src));
-      return two;
-    }
-
-    function sampleInner(list, name) {
-      return list.map((s) => '<a href="#/post/' + encodeURIComponent(s.id) + '" aria-label="Open ' + esc(s.title) + ' by ' + esc(name) + '"><img src="' + esc(s.src) + '" alt="" loading="lazy" decoding="async"></a>').join("");
-    }
-
-    const onPage = new Set();
-    function topCard(c, i) {
-      const smp = sampleList(c.name, onPage), tags = specTags(c.name, range, false), lead = i === 0, name = encodeURIComponent(c.name);
-      return '<article class="top3-card' + (lead ? " first" : "") + '" data-rank="' + c.rank + '">' +
-        (lead && smp[0] ? '<a class="top3-bg" href="#/post/' + encodeURIComponent(smp[0].id) + '" data-open-bg aria-label="Open ' + esc(smp[0].title) + " by " + esc(c.name) + '"><img src="' + esc(smp[0].src) + '" alt=""></a>' : "") +
-        '<div class="top3-in"><div class="top3-rank"><b>' + c.rank + "</b></div>" +
-        '<div class="top3-who"><a href="#/u/' + name + '">' + AH.avatarHTML(c.name) + "<b>" + esc(c.name) + "</b></a>" +
-        (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") + "</div>" +
-        '<div class="lspot-metric">' + "<b>" + c.recreates.toLocaleString("en-US") + "</b>" + "<span>recreates</span></div>" +
-        '<div class="lspot-sub">' + AH.fmtNum(c.likes) + " likes, " + avgShort(c) + "</div>" +
-        '<a class="lspot-cta" href="#/u/' + name + '" aria-label="View profile: ' + esc(c.name) + '">View profile ' + icon("chevronRight", "sm") + "</a></div>" +
-        (lead ? (smp[1] ? '<span class="lsamples one">' + sampleInner(smp.slice(1), c.name) + "</span>" : "")
-          : smp.length ? '<span class="lsamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" : "") +
-        "</article>";
-    }
-
-    // Where the visitor stands, and the next person to pass
-    function youHTML() {
-      const at = table.findIndex((c) => c.name === "You"), me = table[at], next = table[at - 1];
-      const line = !me ? "<b>You are not on the board yet</b><span>One post puts you in with " + table.length + " creators.</span>"
-        : !next ? "<b>You lead the board</b><span>" + me.recreates.toLocaleString("en-US") + " recreates so far.</span>"
-        : "<b>You are number " + me.rank + " of " + table.length + "</b><span>" + (next.recreates - me.recreates + 1).toLocaleString("en-US") + " more recreates to pass " + esc(next.name) + ".</span>";
-      const streak = AH.streak();
-      return '<div class="you-row">' + AH.avatarHTML("You") + '<div class="you-t">' + line + "</div>" + (streak ? '<span class="spec-pill">' + streak + " day streak</span>" : "") + '<span class="spec-pill">Demo data</span>' +
-        (me && next ? '<div class="you-bar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0.03, me.recreates / (next.recreates + 1)).toFixed(3) + ')"></i></div>' : "") +
-        '<a class="btn sm" href="#/publish">' + icon("plus", "sm") + (me ? "Post again" : "Publish a post") + "</a></div>";
-    }
-
-    const spots = [
-      { role: "Rising Newcomer", cls: "mint", ico: "sparkle", c: newcomer, isTool: false },
-      { role: "Newcomer Pick", cls: "violet", ico: "star", c: newcomer2, isTool: false },
-      { role: "Top Tool Creator", cls: "blue", ico: "wand", c: toolTop, isTool: true },
-      { role: "Featured Tool Creator", cls: "sky", ico: "layers", c: toolSecond, isTool: true },
-    ];
-
-    function spotCard(s) {
-      const role = s.role, cls = s.cls, ico = s.ico, c = s.c;
-      if (!c) {
-        return '<article class="lspot-card lspot-empty"><div class="lspot-main"><span class="lspot-role ' + cls + '">' + icon(ico, "sm") + role +
-          '</span><div class="lspot-sub">No one in this range yet.</div></div></article>';
-      }
-      const isTool = s.isTool && toolNames.has(c.name);
-      const whoHref = isTool && c.topToolId ? "#/t/" + encodeURIComponent(c.topToolId) : "#/u/" + encodeURIComponent(c.name);
-      const sub = isTool
-        ? c.posts + " uses, " + AH.fmtNum(c.likes) + " likes, " + avgShort(c)
-        : AH.fmtNum(c.likes) + " likes, " + avgShort(c);
-      const smp = sampleList(c.name, onPage);
-      const builder = s.isTool && toolNames.has(c.name);
-      const tags = specTags(c.name, range, builder);
-      return '<article class="lspot-card">' +
-        '<div class="lspot-top">' +
-        '<span class="lspot-role ' + cls + '">' + icon(ico, "sm") + role + "</span>" +
-        '<a class="lspot-cta" href="#/u/' + encodeURIComponent(c.name) + '" aria-label="View profile: ' + esc(c.name) + '">View profile ' + icon("chevronRight", "sm") + "</a>" +
-        "</div>" +
-        '<div class="lspot-main">' +
-        '<a class="lspot-who" href="' + whoHref + '">' + AH.avatarHTML(c.name) + "<b>" + esc(c.name) + "</b></a>" +
-        (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") +
-        '<div class="lspot-metric">' + "<b>" + c.recreates.toLocaleString("en-US") + "</b>" + "<span>recreates</span></div>" +
-        '<div class="lspot-sub">' + sub + "</div>" +
-        "</div>" +
-        (smp.length ? '<span class="lsamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" : "") +
-        "</article>";
-    }
-
-    const rows = table.slice(0, 12).map((c) => {
-      const pills = (AH.isNewcomer(c.name) ? '<span class="cpill newc">' + icon("sparkle", "sm") + "Newcomer</span>" : "") +
-        (hof.has(c.name) ? '<span class="cpill hof">' + icon("crown", "sm") + "Hall of Fame</span>" : "");
-      const smp = sampleList(c.name);
-      const tags = specTags(c.name, range, false);
-      return '<div class="crow' + (c.name === "You" ? " me" : "") + '">' +
-        '<span class="crk">' + c.rank + "</span>" +
-        '<a class="cwho" href="#/u/' + encodeURIComponent(c.name) + '">' + AH.avatarHTML(c.name) + '<span class="cwho-t"><span class="cname"><span class="cn">' + esc(c.name) + "</span>" + (pills ? '<span class="cpills">' + pills + "</span>" : "") + "</span>" +
-        (tags.length ? '<span class="cspec">' + esc(tags.join(" · ")) + "</span>" : "") + "</span></a>" +
-        '<span class="csamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" +
-        '<span class="crec">' + c.recreates.toLocaleString("en-US") + "</span>" +
-        '<span class="cposts">' + c.posts + "</span>" +
-        '<span class="clikes">' + AH.fmtNum(c.likes) + "</span>" +
-        '<span class="cavg">' + (c.avg ? c.avg.toFixed(1) : "-") + "</span>" +
-        '<a class="cport" href="#/u/' + encodeURIComponent(c.name) + '" aria-label="View profile: ' + esc(c.name) + '"><span class="cp-t">View profile</span>' + icon("chevronRight", "sm") + "</a>" +
-        "</div>";
-    }).join("");
-
-    const recRow = (href, k, title, sub, img) =>
-      '<a class="recrow" href="' + href + '">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : "") +
-      '<span class="rct"><em class="k">' + k + "</em><b>" + esc(title) + "</b><small>" + sub + "</small></span></a>";
-    const toolTitle = (it) => (AH.tool(it.toolId) ? AH.tool(it.toolId).title : it.title);
-
-    root.innerHTML =
-      '<div class="comm-head">' + switchHTML("leaders", "Leaderboard") + '<div class="seg" role="group" aria-label="Leaderboard range">' +
-      ["week", "month", "all"].map((r) => '<a href="' + tabHref(r) + '" class="' + (range === r ? "active" : "") + '"' + (range === r ? ' aria-current="true"' : "") + ">" + { week: "This week", month: "This month", all: "All time" }[r] + "</a>").join("") + "</div>" +
-      '<p class="comm-cd">Awards lock in <b>' + AH.cdHTML("week") + "</b></p></div>" +
-      (top3.length ? '<h2 class="sr">Top three, ' + label.toLowerCase() + '</h2><div class="top3">' + top3.map(topCard).join("") + "</div>" : "") +
-      youHTML() +
-
-      '<div class="sec-head lspot-head"><h2>Weekly Spotlight</h2><span class="muted">Four roles, four more creators</span></div>' +
-      '<div class="lspot-grid">' + spots.map(spotCard).join("") + "</div>" +
-
-      '<div class="sec-head ct-head"><h2>Creators</h2><span class="muted">' + label + " · " + table.length + " creators competing</span></div>" +
-      '<div class="ctable">' +
-      '<div class="crow chead"><span class="crk">#</span><span>Creator</span><span class="csamp-h">Samples</span><span class="crec">Recreates</span><span class="cposts">Posts</span><span class="clikes">Likes</span><span class="cavg">Avg rating</span><span class="cport-h">Profile</span></div>' +
-      rows +
-      "</div>" +
-      (table.length ? "" : '<div class="empty"><h3>No posts in this window yet</h3><p>Switch to All time or publish the first one.</p></div>') +
-      '<p class="lead-fine">Recreates here are a prototype estimate from the kit&#39;s sample feed (likes / 5 + rating count per post), because the starter data has no recreate events yet. In production this would count real Recreates. Hall of Fame marks the all-time top 3; the featured placement and platform credits above are proposed concept rewards, not current AutoHDR payouts.</p>' +
-
-      '<div class="lead-more">' +
-      '<section class="lead-panel"><h3>Tool creators</h3><div class="sub">Ranked by recreates made with their tools · ' + label + "</div>" +
-      (toolC.length
-        ? toolC.slice(0, 5).map((c, i) => {
-            const smp = sampleList(c.name);
-            return '<div class="rrow"><span class="rrank">' + (i + 1) + "</span>" +
-              '<a class="rwho" href="' + (c.topToolId ? "#/t/" + encodeURIComponent(c.topToolId) : "#/u/" + encodeURIComponent(c.name)) + '">' + AH.avatarHTML(c.name) +
-              '<span class="rname">' + esc(c.name) + "</span></a>" +
-              (smp.length ? '<span class="rsamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" : "") +
-              '<span class="rpts">' + c.recreates.toLocaleString("en-US") + " rec</span></div>";
-          }).join("")
-        : '<div class="sub">No tool results in this range yet.</div>') +
-      "</section>" +
-      '<section class="lead-panel"><h3>All-time records</h3><div class="sub">Hall of Fame moments across the whole feed</div><div class="rec-list">' +
-      (rec.byLikes ? recRow("#/post/" + encodeURIComponent(rec.byLikes.id), "Most loved photo or video", toolTitle(rec.byLikes), esc(rec.byLikes.author) + " · " + AH.likesOf(rec.byLikes).toLocaleString("en-US") + " likes", AH.mediaThumb(rec.byLikes).src) : "") +
-      (rec.byRating ? recRow("#/post/" + encodeURIComponent(rec.byRating.id), "Highest rated result", toolTitle(rec.byRating), esc(rec.byRating.author) + " · " + AH.ratingText(rec.byRating) + " stars", AH.mediaThumb(rec.byRating).src) : "") +
-      (rec.byShoot ? recRow("#/post/" + encodeURIComponent(rec.byShoot.id), "Most loved shoot", rec.byShoot.title, esc(rec.byShoot.author) + ", " + AH.likesOf(rec.byShoot).toLocaleString("en-US") + " likes, " + rec.byShoot.count + " photos", AH.mediaThumb(rec.byShoot).src) : "") +
-      (rec.topTool ? recRow("#/t/" + encodeURIComponent(rec.topTool.toolId), "Tool of all time", rec.topTool.tool.title, "by " + esc(rec.topTool.tool.creator) + ", " + rec.topTool.posts + " posts, " + rec.topTool.avg.toFixed(1) + " stars", rec.topTool.tool.poster || rec.topTool.tool.after) : "") +
-      "</div></section>" +
-      "</div>";
-
-    AH.hydrateLazy(root);
-  };
-
   // ---------------------------------------------------------------- CREATOR
   V.creator = function (root, params) {
     const name = params.name;
@@ -673,31 +426,35 @@
     AH.postOrder = items.map((it) => it.id);
     const sum = authored.length || isYou ? AH.creatorSummary(name) : (AH.creatorTable(items)[0] || { points: 0, likes: 0, posts: 0, avg: 0 });
     const level = sum.level || AH.levelOfPoints(sum.points || 0);
-    const allBoard = AH.leaderboard("all");
-    const myRank = (allBoard.find((c) => c.name === name) || {}).rank;
+    const myRank = (AH.leaderboard("all").find((c) => c.name === name) || {}).rank;
     const liked = !!AH.state.follows[name];
-    const tags = specTags(name, "all", isBuilder);
+    const hire = isBuilder ? null : AH.hireOf(name), slots = hire ? AH.slotsOf(name) : [];
+    const skills = isBuilder ? ["Tool maker"] : AH.skillsOf(name);
+    const made = ownedTools.slice().sort((a, b) => (b.feedCount || 0) - (a.feedCount || 0))[0];
+    const recreates = items.reduce((n, it) => n + AH.recreatesOf(it), 0);
 
     root.innerHTML =
       '<div class="u-head u-compact">' + AH.avatarHTML(name, "xl") +
       '<div class="u-id"><h1>' + esc(name) + "</h1>" +
       '<div class="badgerow">' +
-      (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") +
+      (slots.length ? '<span class="lb-badge">' + icon("crown", "sm") + "Featured for hire</span>" : "") +
+      slots.slice(0, 2).map((s) => '<a class="lb-badge" href="' + AH.boardHref(s) + '">Number 1 in ' + s.label + "</a>").join("") +
+      (skills.length ? '<span class="spec-pill">' + esc(skills.join(", ")) + "</span>" : "") +
       '<span class="badge-pill">' + icon("bolt", "sm") + "Level " + (isYou ? AH.levelOfPoints(AH.state.xp * 2) : level) + "</span>" +
       (myRank ? '<span class="badge-pill">' + icon("trophy", "sm") + "All time #" + myRank + "</span>" : "") +
       (!isBuilder && sum.posts > 0 && sum.posts <= 3 ? '<span class="badge-pill">' + icon("sparkle", "sm") + "Newcomer</span>" : "") +
-      (sum.avg >= 4.6 && sum.posts > 0 ? '<span class="badge-pill">' + icon("star", "sm") + "Top rated</span>" : "") +
       "</div>" +
+      (hire && !isYou ? '<p class="u-hire">' + AH.statusHTML(hire) + "<span>" + AH.areaText(hire) + "</span><span>" + AH.speedText(hire) + '</span><span class="lb-tag">Demo</span></p>' : "") +
       '<div class="ustats">' +
-      '<span class="ustat"><b>' + (isYou ? AH.state.xp : (sum.points || 0).toLocaleString("en-US")) + "</b>" + (isYou ? "XP" : "points") + "</span>" +
+      '<span class="ustat"><b>' + (isYou ? AH.state.xp : recreates.toLocaleString("en-US")) + "</b>" + (isYou ? "XP" : "recreates") + "</span>" +
       '<span class="ustat"><b>' + sum.posts + "</b>" + (isBuilder ? "works" : "posts") + "</span>" +
       '<span class="ustat"><b>' + AH.fmtNum(sum.likes) + "</b>likes</span>" +
       '<span class="ustat"><b>' + (sum.avg ? sum.avg.toFixed(1) : "-") + "</b>avg stars</span>" +
       "</div></div>" +
       '<div class="u-act">' +
       (isYou ? (items.length ? '<a class="btn white" href="#/publish">Publish your work</a>' : "")
-        : '<button class="btn" type="button" id="inquireBtn">' + icon("arrowRight", "sm") + "Request a shoot (demo)</button>" +
-          '<button class="btn ' + (liked ? "" : "white") + '" type="button" id="followBtn">' + (liked ? "Following" : "Follow") + "</button>") +
+        : (hire ? AH.hireBtn(name, "white") : made ? '<a class="btn white" href="' + AH.toolHref(made.id) + '">Open ' + esc(made.title) + "</a>" : "") +
+          '<button class="btn" type="button" id="followBtn">' + (liked ? "Following" : "Follow") + "</button>") +
       "</div></div>" +
       (items.length
         ? '<div class="fcols" id="fcols">' + items.map((it) => fcardHTML(it)).join("") + "</div>"
@@ -707,9 +464,7 @@
     bindFeed(root);
     AH.hydrateLazy(root);
     const fb = root.querySelector("#followBtn");
-    if (fb) fb.addEventListener("click", () => { const on = AH.toggleFollow(name); fb.textContent = on ? "Following" : "Follow"; fb.classList.toggle("white", !on); AH.toast(on ? "Following " + name : "Unfollowed " + name, "users"); });
-    const iq = root.querySelector("#inquireBtn");
-    if (iq) iq.addEventListener("click", () => openInquiry(name));
+    if (fb) fb.addEventListener("click", () => { const on = AH.toggleFollow(name); fb.textContent = on ? "Following" : "Follow"; AH.toast(on ? "Following " + name : "Unfollowed " + name, "users"); });
   };
 
   // ---------------------------------------------------------------- PUBLISH
@@ -866,7 +621,7 @@
       why("One creation bar, four kinds of work", "Someone with 30 listing photos and someone who tapped an ad both start here. Add a photo and it is in the tool, with the price on the button and no account wall.") +
       why("Fixes chain on one photo", "Brighten it, then turn it to dusk. Each result is a version of the same photo, and Before is always the photo as it was shot.") +
       why("A whole listing in one batch", "Up to 50 photos take one look. The button shows the total, the batch stops at your balance, and everything downloads as one ZIP.") +
-      why("Leaderboard inside Feed", "The 2-1-3 podium ranks by Recreates and reads 1-2-3 by keyboard. Four spotlight roles keep newcomers and tool creators in view, and clients can browse real work.") +
+      why("A leaderboard that gets people hired", "Number 1 in a city or specialty is featured for hire on Create and Feed for a week. In the sample data, number 1 overall has 692 recreates. Number 1 in Austin Twilight has 56, so a newcomer has a board to win.") +
       "</div></section>" +
 
       '<section class="nsec"><h2>Key trade-offs</h2>' +
@@ -882,7 +637,7 @@
       metric("First-visit Try It conversion", "New visitors who run the example or add a photo. If visitors bounce before switching looks, test 1-click preset autoplay vs. static comparison.", "easy to start") +
       metric("Five Shot completion", "People who start and fill all five slots, with drop-off by slot. If drop-off spikes on slots 2 or 3, test shot-angle guidance and auto-reordering.", "clear inputs") +
       metric("Recreate click-through", "Post views that lead to a tap on Recreate. If feed views rarely convert to Recreate, move the CTA above the fold on mobile post modals.", "feed leads to tools") +
-      metric("D7 return and first-post response", "Newcomers back on day 7, and first posts that get a like or rating inside 24h. If not, surface zero-response posts in Newcomer Pick.", "daily return") +
+      metric("D7 return and first-post response", "Newcomers back on day 7, and first posts that get a like or rating inside 24h. If not, surface posts with no response in the Newcomer slot.", "daily return") +
       "</ul></section>" +
 
       '<section class="nsec"><h2>First 30 days at AutoHDR</h2>' +
@@ -897,9 +652,9 @@
       row("Rendering", "Short timer, browser preview", "Async queue with progress, retry and failed states") +
       row("Uploads", "Stay in this browser, unmoderated", "Moderated before they go public") +
       row("Leaderboard", "Scored in the browser", "Server-side scores, rate limits and fake-vote checks") +
-      row("Rewards", "Hall of Fame marks the all-time top 3", "Proposal: last week's number 1 moves to Hall of Fame, and top creators earn featured placement and credits") +
+      row("Rewards", "Number 1s show on Create, Feed and their profile. Requests are a demo form", "Proposal: requests reach the photographer, and tool makers earn credits for real Recreates") +
       "</tbody></table>" +
-      '<p class="nfine">Sample data: three newcomer names, some ratings, feed dates. Recreates are estimated from sample likes and ratings. Plain HTML, CSS and JavaScript.</p></section>' +
+      '<p class="nfine">Sample data: three newcomer names, some ratings, feed dates. Cities, booking status and reply times are invented. Recreates are estimated from sample likes and ratings. Plain HTML, CSS and JavaScript.</p></section>' +
       "</div>";
     const pic = root.querySelector(".nh-pic");
     const play = () => AH.bits(pic, { from: dusk.before }).settle(dusk.after);

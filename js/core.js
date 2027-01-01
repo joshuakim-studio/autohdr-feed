@@ -378,8 +378,8 @@
     return table;
   };
 
-  AH.toolCreators = function (range) {
-    const items = AH.feedAll().filter((it) => AH.inWindow(it, range));
+  AH.toolCreators = function (range, test) {
+    const items = AH.feedAll().filter((it) => AH.inWindow(it, range) && (!test || test(it)));
     const m = new Map();
     for (const it of items) {
       const t = toolMap[it.toolId];
@@ -409,38 +409,6 @@
     arr.sort((a, b) => b.recreates - a.recreates || b.points - a.points);
     arr.forEach((c, i) => { c.rank = i + 1; });
     return arr;
-  };
-
-  AH.toolBoard = function (range) {
-    const items = AH.feedAll().filter((it) => AH.inWindow(it, range));
-    const m = new Map();
-    for (const it of items) {
-      if (!it.toolId) continue;
-      let c = m.get(it.toolId);
-      if (!c) { c = { toolId: it.toolId, posts: 0, likes: 0, ratingSum: 0, points: 0, top: null }; m.set(it.toolId, c); }
-      c.posts += 1;
-      c.likes += AH.likesOf(it);
-      c.ratingSum += AH.ratingOf(it);
-      c.points += AH.scoreOf(it);
-      if (!c.top || AH.scoreOf(it) > AH.scoreOf(c.top)) c.top = it;
-    }
-    const arr = Array.from(m.values()).map((c) => {
-      const t = toolMap[c.toolId];
-      return Object.assign(c, { tool: t, avg: c.ratingSum / c.posts, points: Math.round(c.points) });
-    }).filter((c) => c.tool);
-    arr.sort((a, b) => b.points - a.points);
-    arr.forEach((c, i) => { c.rank = i + 1; });
-    return arr;
-  };
-
-  AH.records = function () {
-    const items = AH.feedAll().filter((it) => it.kind !== "shoot");
-    const byLikes = items.slice().sort((a, b) => AH.likesOf(b) - AH.likesOf(a))[0];
-    const byRating = items.slice().sort((a, b) => AH.ratingOf(b) - AH.ratingOf(a) || AH.likesOf(b) - AH.likesOf(a))[0];
-    const shoots = AH.feedAll().filter((it) => it.kind === "shoot");
-    const byShoot = shoots.slice().sort((a, b) => AH.likesOf(b) - AH.likesOf(a))[0];
-    const tools = AH.toolBoard("all");
-    return { byLikes, byRating, byShoot, topTool: tools[0] };
   };
 
   AH.levelOfPoints = function (points) {
