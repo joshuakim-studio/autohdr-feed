@@ -188,18 +188,19 @@
       form = null;
       body.className = "cb-body";
       if (mode === "listing") {
-        form = AH.batchForm(body, { look: q.look, onChange: (d) => {
+        form = AH.batchForm(body, { look: q.look, drop: true, onChange: (d) => {
           if (d.photos.length) picture({ before: "", after: d.photos[0].url, alt: d.photos[0].name, tags: false });
           else picture(pairPicture(AH.tool(d.toolId)));
         } });
         return;
       }
-      if (mode === "all") { body.innerHTML = ""; return; }
+      if (mode === "all") { body.innerHTML = AH.dropzoneHTML("all"); return; }
       const video = mode === "video";
       body.innerHTML = '<div class="tilerow" role="group" aria-label="' + (video ? "Kind of video" : "What to fix") + '">' +
         AH.tilesHTML(AH.groupsIn(mode).map((g) => { const t = AH.tool(g.tools[0]); return { id: g.id, label: g.label, sub: video ? AH.needText(t) : "", img: AH.toolThumb(t) }; }), "task") + "</div>" +
         '<div class="cb-act"><a class="cb-tool" href="#/"><span></span>' + icon("arrowRight", "sm") + "</a>" +
-        (video ? '<span class="cb-line"></span><a class="btn white" data-primary href="#/">Make this video</a>' : '<button class="btn white" type="button" data-primary>Add a photo</button>') + "</div>";
+        (video ? '<span class="cb-line"></span><a class="btn white" data-primary href="#/">Make this video</a>' : "") + "</div>" +
+        AH.dropzoneHTML(mode);
       drawTask();
     }
     function setMode(next) {
@@ -279,7 +280,10 @@
       if (!b) return;
       if (b.dataset.mode) { q.look = ""; AH.setHash("#/" + AH.param({ mode: b.dataset.mode === "photo" ? "" : b.dataset.mode })); setMode(b.dataset.mode); }
       else if (b.dataset.task) { picked[mode] = b.dataset.task; drawTask(); }
-      else if (b.matches("[data-primary]") && mode === "photo") AH.pickFiles("image/*", true, bring);
+      else if (b.matches("[data-dropopen]")) {
+        if (mode === "listing") { if (form) form.choose(); }
+        else AH.pickFiles("image/*", true, bring);
+      }
     });
 
     // Drop photos anywhere on the Create home. The veil names the tab the drop lands in.
@@ -291,6 +295,7 @@
     function showDrop(on) {
       hero.classList.toggle("over", on);
       veil.hidden = !on;
+      body.querySelectorAll(".cb-drop").forEach((d) => d.classList.toggle("is-dragover", on));
       if (on) veilText.textContent = mode === "listing" ? "Drop to add to Full Listing" : "Drop photos to start";
     }
     function dropped(list) {

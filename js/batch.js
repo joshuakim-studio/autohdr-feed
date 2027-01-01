@@ -68,6 +68,7 @@
       '<div class="bf-row">' + (into ? "" : '<label class="bf-name"><span class="flabel">Listing name</span><input class="inp" type="text" maxlength="60" autocomplete="off" placeholder="1240 Oakridge Dr"></label>') +
       '<div class="bf-picked"></div>' +
       '<div class="bf-go"><button class="btn white" type="button" data-primary></button><button class="btn" type="button" data-second></button></div></div>' +
+      (o.drop ? AH.dropzoneHTML("listing") : "") +
       '<p class="bf-note" role="status"></p>';
     const $ = (s) => el.querySelector(s);
     const tiles = $(".tilerow"), name = $("input"), picked = $(".bf-picked"), go = $("[data-primary]"), second = $("[data-second]"), noteEl = $(".bf-note");
@@ -89,7 +90,9 @@
         (n > shown ? '<span class="pick rest">+' + (n - shown) + "</span>" : "");
       go.textContent = draft.busy || (n ? plan.label : "Add photos");
       go.disabled = !!draft.busy;
-      second.hidden = !!draft.busy;
+      // On the Create home the dropzone strip is the upload button, so the form keeps only its own action.
+      go.hidden = !!(o.drop && !n && !draft.busy);
+      second.hidden = !!draft.busy || !!(o.drop && n);
       second.textContent = n ? "Add more" : "Use 3 sample photos";
       noteEl.innerHTML = esc([draft.note, n ? plan.note : "", AH.lib.volatile].filter(Boolean).join(" ") || (n ? DEMO : "")) + (n && plan.alt ? ' <button class="linkish" type="button" data-alt>' + esc(plan.alt.label) + "</button>" : "");
       el.classList.toggle("filled", n > 0);
@@ -116,7 +119,7 @@
       draft.note = notes.join(" ");
       busy("");
     }
-    const choose = () => AH.pickFiles("image/*", true, add);
+    const choose = () => { if (!draft.busy) AH.pickFiles("image/*", true, add); };
     async function samples() {
       const files = await Promise.all(AH.SAMPLE_RAW.map(async (src, i) => new File([await (await fetch(src)).blob()], "sample-" + (i + 1) + ".jpg", { type: "image/jpeg" })));
       add(files);

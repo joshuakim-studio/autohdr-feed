@@ -253,6 +253,23 @@
     '<button class="ptile" type="button" data-' + attr + '="' + esc(t.id) + '" aria-pressed="' + !!t.active + '"><img src="' + esc(t.img) + '" alt="" loading="lazy"><span><b>' + esc(t.label) + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "") + "</span></button>").join("");
   AH.toolTile = (tool, active) => ({ id: tool.id, label: tool.title, sub: AH.priceText(tool), img: AH.toolThumb(tool), active });
 
+  // A resting upload dropzone: one strip that says drag & drop and click to upload before any drag starts.
+  // Pressing it opens the file picker. Views handle [data-dropopen] so the click opens one picker only.
+  const DROP_COPY = {
+    photo: ["Drag &amp; drop photos,", "or click to upload", "Drop or tap to upload"],
+    listing: ["Drag &amp; drop listing photos,", "or click to upload", "Drop or tap to add photos"],
+    video: ["Drag &amp; drop video shots,", "or click to upload", "Drop or tap to upload shots"],
+    all: ["Drag &amp; drop photos,", "or click to upload", "Drop or tap to upload"],
+  };
+  AH.dropzoneHTML = function (kind) {
+    const c = DROP_COPY[kind] || DROP_COPY.photo;
+    return '<button type="button" class="cb-drop" data-dropopen>' +
+      '<span class="cb-drop-ic" aria-hidden="true">' + AH.icon("upload") + "</span>" +
+      '<span class="cb-drop-text"><span class="cb-drop-wide"><b>' + c[0] + "</b> " + c[1] + '</span><span class="cb-drop-narrow"><b>' + c[2] + "</b></span></span>" +
+      '<span class="cb-drop-cta"><span class="cb-drop-wide">Upload photos</span><span class="cb-drop-narrow">Upload</span></span>' +
+      "</button>";
+  };
+
   // Opens the file picker. Call it straight from a press, or the browser refuses.
   AH.pickFiles = function (accept, multiple, onFiles) {
     const i = document.createElement("input");

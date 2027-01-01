@@ -72,6 +72,24 @@
 .cb-tool { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; font-weight: 550; text-decoration: none; }
 .cb-tool:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cb-line { color: var(--ink); font-weight: 550; }
+
+/* Upload dropzone resting in the Create bar: drag & drop and click to upload, visible before any drag. */
+.cb-drop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 8px; padding: 8px 10px 8px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease; }
+.cb-drop:hover, .cb-drop.is-dragover { border-color: var(--accent); background: var(--field-2); box-shadow: 0 0 0 3px rgba(48, 212, 241, 0.16), 0 0 26px rgba(48, 212, 241, 0.18); }
+.cb-drop:active { transform: translateY(1px); }
+.cb-drop-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: rgba(48, 212, 241, 0.14); color: var(--accent); transition: background 0.14s ease, color 0.14s ease; }
+.cb-drop-ic .ic { width: 20px; height: 20px; }
+.cb-drop:hover .cb-drop-ic, .cb-drop.is-dragover .cb-drop-ic { background: var(--accent); color: #0c1416; }
+.cb-drop-text { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 20px; color: var(--soft); }
+.cb-drop-text b { font-weight: 620; color: var(--ink); }
+.cb-drop-cta { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 8px; background: var(--action); color: var(--bg); font-size: 14px; line-height: 20px; font-weight: 620; white-space: nowrap; transition: background 0.14s ease; }
+.cb-drop:hover .cb-drop-cta { background: #e3e7ea; }
+.cb-drop-narrow { display: none; }
+.cb-body > .cb-drop:first-child { margin-top: 0; }
+@media (max-width: 900px) {
+  .cb-drop-wide { display: none; }
+  .cb-drop-narrow { display: inline; }
+}
 .hero.compact { height: auto; min-height: 0; overflow: visible; background: none; }
 .hero.compact .hero-frame { display: none; }
 .hero.compact .hero-in { position: static; max-width: 1364px; margin: 0 auto; padding: 16px 22px 0; background: none; }
@@ -249,6 +267,11 @@ body.is-home .foot { max-width: 1320px; margin: 56px auto 0; }
   .cb-act .btn { min-height: 48px; }
   .cb-tool { min-height: 40px; }
   .cb-line { min-height: 32px; line-height: 32px; }
+  .cb-drop { min-height: 52px; gap: 10px; margin-top: 6px; padding: 6px 8px 6px 10px; }
+  .cb-drop-ic { width: 32px; height: 32px; }
+  .cb-drop-ic .ic { width: 18px; height: 18px; }
+  .cb-drop-text { font-size: 14px; line-height: 18px; }
+  .cb-drop-cta { min-height: 38px; padding: 0 12px; font-size: 13px; }
   .hero.compact { min-height: 0; }
   .hero.compact .hero-in { margin-top: 0; padding: 12px 12px 0; }
   .home-sec, .catalog { padding: 16px 12px 0; }
