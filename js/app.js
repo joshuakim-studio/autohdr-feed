@@ -18,7 +18,7 @@
     '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
-    '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/notes">Design Notes</a></span></footer>';
+    '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/notes">Design Notes</a><button type="button" data-open-pricing>Pricing</button><button type="button" data-open-settings>Settings</button></span></footer>';
 
   const plain = (s) => { try { return decodeURIComponent(s || ""); } catch (e) { return ""; } };
 
@@ -223,7 +223,11 @@
     if (reset) reset.hidden = cr.balance === cr.start;
     if (n1) n1.textContent = cr.balance;
     if (n2) n2.textContent = cr.balance;
-    if (bar) bar.style.width = Math.round((cr.balance / cr.total) * 100) + "%";
+    if (bar) bar.style.width = Math.min(100, Math.round((cr.balance / cr.total) * 100)) + "%";
+    const cap = document.getElementById("acctCap");
+    if (cap) cap.hidden = cr.balance > cr.total;
+    const plan = document.getElementById("acctPlan");
+    if (plan && AH.settings) plan.textContent = AH.settings.get().plan;
     const list = document.getElementById("acctActivity");
     if (list) {
       const items = AH.lib.activity().slice(0, 4);
@@ -233,7 +237,7 @@
   function setAcct(open) {
     if (!acctPop) return;
     acctPop.hidden = !open;
-    [acctBtn, creditsBtn].forEach((b) => { if (b) b.setAttribute("aria-expanded", open ? "true" : "false"); });
+    if (acctBtn) acctBtn.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) drawAcct();
   }
   function toggleAcct(e) {
@@ -241,11 +245,12 @@
     setAcct(!!(acctPop && acctPop.hidden));
   }
   if (acctBtn) acctBtn.addEventListener("click", toggleAcct);
-  if (creditsBtn) creditsBtn.addEventListener("click", toggleAcct);
+  // The credits pill opens Credits & Plans; the You avatar opens the account menu.
+  if (creditsBtn) creditsBtn.addEventListener("click", (e) => { e.stopPropagation(); setAcct(false); if (AH.openPricing) AH.openPricing(); });
   if (hdrUpload) hdrUpload.addEventListener("click", () => AH.openUploadModal({}));
   const acctReset = document.getElementById("acctReset");
   if (acctReset) acctReset.addEventListener("click", () => { AH.credits.reset(); creditsBtn.focus(); });
-  if (acctPop) acctPop.addEventListener("click", (e) => { if (e.target.closest("a")) setAcct(false); });
+  if (acctPop) acctPop.addEventListener("click", (e) => { if (e.target.closest("a, [data-open-pricing], [data-open-settings]")) setAcct(false); });
   document.addEventListener("click", (e) => {
     if (acctPop && !acctPop.hidden && !e.target.closest("#acctPop") && !e.target.closest("#acctBtn") && !e.target.closest("#creditsBtn")) setAcct(false);
   });

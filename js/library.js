@@ -10,7 +10,7 @@
 
   // ---------- demo credits ----------
   const START = 42;
-  const readLeft = () => { const n = Number(AH.pref(CREDIT_KEY) || START); return Number.isInteger(n) && n >= 0 && n <= 100 ? n : START; };
+  const readLeft = () => { const n = Number(AH.pref(CREDIT_KEY) || START); return Number.isInteger(n) && n >= 0 && n <= 9999 ? n : START; };
   let left = readLeft(), held = 0;
   const setLeft = (n) => { left = n; AH.pref(CREDIT_KEY, String(n)); say("ah:state"); };
   // A render holds its price up front and settles at the end, so two jobs cannot promise the same credits
@@ -18,6 +18,8 @@
   AH.credits = {
     start: START, total: 100,
     get balance() { return Math.max(0, left - held); },
+    // Demo plans and packs hand out extra credits; nothing is charged for them.
+    add(n) { const k = Math.max(0, Math.floor(Number(n) || 0)); if (k) setLeft(Math.min(9999, left + k)); },
     hold(n) { if (n > AH.credits.balance) return false; held += n; say("ah:state"); return true; },
     settle(n, paid) { held -= n; setLeft(paid ? Math.max(0, left - n) : left); },
     reset() { setLeft(START); },

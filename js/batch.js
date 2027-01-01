@@ -48,7 +48,7 @@
       say();
       await new Promise((r) => setTimeout(r, 0)); // let the page paint between photos
     }
-    if (done) { AH.markGenerated(toolId); AH.lib.addActivity("Edited " + photos(done), listingId); }
+    if (done) { AH.markGenerated(toolId); AH.lib.addActivity("Edited " + photos(done), listingId); if (price && AH.usage) AH.usage.add("Edited " + photos(done) + " with " + tool.title, price * done); }
   };
 
   // ---------- the form ----------

@@ -31,7 +31,7 @@
         <a href="#/feed" data-nav="feed">Feed</a>
       </nav>
       <div class="hdr-right">
-        <button class="pill credits" id="creditsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop"><span data-ic="bolt"></span><b id="creditsN">42</b><span class="long" aria-hidden="true">credits</span><span class="sr">credits, open account</span></button>
+        <button class="pill credits" id="creditsBtn" type="button" aria-haspopup="dialog"><span data-ic="bolt"></span><b id="creditsN">42</b><span class="long" aria-hidden="true">credits</span><span class="sr">credits, open credits and plans</span></button>
         <button class="hdr-btn" id="hdrListing" type="button" aria-haspopup="dialog"><span data-ic="folder"></span><span>Listing</span></button>
         <button class="btn sm hdr-upload" id="hdrUpload" type="button" aria-label="Upload listing photos"><span class="ic" data-ic="plus"></span><span class="hdr-upload-txt">Upload</span></button>
         <button class="avatar me" id="acctBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop">You<span class="sr">, account menu</span></button>
@@ -40,8 +40,9 @@
             <span class="avatar me" aria-hidden="true">You</span>
             <div class="ap-who"><b>Demo account</b><span>Saved in this browser only</span></div>
           </div>
-          <div class="ap-credits"><span>Credits remaining</span><b><span id="acctCredits">42</span> / 100</b></div>
+          <div class="ap-credits"><span>Credits remaining</span><b><span id="acctCredits">42</span><span id="acctCap"> / 100</span></b></div>
           <div class="ap-bar" aria-hidden="true"><i id="acctBar" style="width:42%"></i></div>
+          <div class="ap-plan"><span>Demo plan</span><b id="acctPlan">Free</b></div>
           <button class="btn sm ap-reset" id="acctReset" type="button" hidden>Reset demo credits</button>
           <div class="ap-sec">
             <span class="ap-label">Recent activity</span>
@@ -49,6 +50,8 @@
           </div>
           <div class="ap-links">
             <a href="#/library" role="menuitem">My Library</a>
+            <button type="button" role="menuitem" data-open-pricing>Credits &amp; plans</button>
+            <button type="button" role="menuitem" data-open-settings>Settings</button>
             <a href="#/u/You" role="menuitem">Your profile</a>
             <a href="#/notes" role="menuitem" class="ap-notes">Design Notes</a>
           </div>
@@ -83,6 +86,7 @@
   <script src="js/views-create.js" defer></script>
   <script src="js/views-social.js" defer></script>
   <script src="js/views-library.js" defer></script>
+  <script src="js/settings.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>

@@ -50,7 +50,11 @@
   }
   function fileMenu(f) {
     const acts = [];
-    if (isPhoto(f) && edited(f)) acts.push(["Download", async () => AH.saveAs(await AH.lib.latest(f), f.name.replace(/\.\w+$/, "") + ".jpg")]);
+    if (isPhoto(f) && edited(f)) acts.push(["Download", async () => {
+      const st = AH.settings.get();
+      const out = await AH.settings.exportImage(await AH.lib.latest(f), st.format);
+      if (out && out.url) AH.saveAs(out.url, f.name.replace(/\.\w+$/, "") + "." + out.ext);
+    }]);
     if (isPhoto(f) ? edited(f) : f.src) acts.push(["Share to feed", () => shareFile(f)]);
     acts.push(["Move to another listing", () => moveFile(f)], ["Delete", () => { AH.lib.deleteFile(f.id); undoToast(f.name + " moved to Trash", () => AH.lib.restoreFile(f.id)); }]);
     AH.openSheet({ title: f.name, options: acts.map(([label, run]) => ({ label, run })), onPick: (o) => o.run() });

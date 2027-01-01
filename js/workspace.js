@@ -411,6 +411,7 @@
       AH.credits.settle(price, !!done);
       if (!done) return;
       AH.markGenerated(tool.id);
+      if (price) AH.usage.add(tool.title + " on " + done.out.name, price);
       AH.lib.addActivity(tool.title + " on " + done.out.name, done.out.listingId);
       if (!here()) { done.fx.stop(); if (page && page.shows(done.out.id)) page.openFile(done.out.id); return AH.toast(done.out.name + " is ready in My Library", "check"); }
       const typing = document.activeElement === document.body || ws.contains(document.activeElement);
@@ -464,7 +465,13 @@
     // ---------- what to do with a result ----------
     async function download() {
       const f = file(), v = version();
-      AH.saveAs(await lib.url(f, s.ver), f.name.replace(/\.\w+$/, "") + "-" + AH.slug((AH.tool(v.toolId) || tool).title) + ".jpg");
+      const st = AH.settings.get();
+      const l = f.listingId ? lib.listing(f.listingId) : null;
+      const name = AH.settings.fileName(f, (AH.tool(v.toolId) || tool).title, l ? l.name : "", st.format);
+      const out = await AH.settings.exportImage(await lib.url(f, s.ver), st.format);
+      if (!out || !out.url) return AH.toast("This browser did not keep that picture", "info");
+      AH.saveAs(out.url, name.replace(/\.\w+$/, "") + "." + out.ext);
+      if (out.fallback && st.format !== "jpg") AH.toast("Saved as JPG. This browser could not convert the photo.", "info");
     }
     function share() {
       const mine = s.done === "mine", v = version();
