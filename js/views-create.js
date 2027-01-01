@@ -141,63 +141,38 @@
     return '<section class="hero" aria-label="Try a look">' +
       '<div class="hero-frame" id="heroFrame"></div>' +
       '<div class="hero-in">' +
-      '<div class="hero-copy"><p class="hero-eyebrow">Free demo · No account needed</p>' +
+      '<div class="hero-copy">' +
       '<h1>Edit your listing in <em>seconds.</em></h1>' +
-      '<p class="lede">Upload property photos, apply a proven look, and deliver ready-to-list edits.</p></div>' +
+      '<p class="lede">Upload property photos, apply a look, deliver ready-to-list edits.</p></div>' +
       '<div class="hero-cta"><button class="btn white" type="button" id="heroUpload">' + icon("plus", "sm") + 'Upload listing photos</button>' +
       '<button class="btn" type="button" id="heroBrowse">Browse tools</button></div>' +
-      '<div class="hero-tray"><span class="hero-dock-label" id="tryLooksLabel">Tap a look to preview</span>' +
-      '<div class="hero-looks" role="group" aria-labelledby="tryLooksLabel">' +
+      '<div class="hero-tray">' +
+      '<div class="hero-looks" role="group" aria-label="Try a look">' +
       TRY.map((x, i) => '<button type="button" data-try="' + i + '" aria-pressed="' + (i === tryAt) + '"><img src="' + esc(x.t.after) + '" alt=""><span>' + x.label + "</span></button>").join("") + "</div>" +
       '<a class="hero-tool" id="tryTool" href="#/"></a></div>' +
       '</div>' +
-      '<button class="hero-scroll" type="button" id="heroScroll"><span>Scroll to see how it works</span>' + icon("chevronDown", "sm") + "</button>" +
+      '<button class="hero-scroll" type="button" id="heroScroll" aria-label="Scroll down">' + icon("chevronDown", "sm") + "</button>" +
       "</section>";
   }
 
-  // The 3-step customer flow strip right under the hero. 01 opens the upload modal, 02 jumps to the tools grid.
-  function stepsHTML() {
-    return '<section class="steps" aria-label="How AutoHDR works">' +
-      '<div class="steps-in">' +
-      '<button class="step" type="button" data-step-action="upload"><span class="step-n">01</span><span class="step-txt"><b class="step-t">Upload</b><span class="step-d">Drop RAW or JPG listing photos, or try a sample house</span></span>' + icon("arrowRight", "sm") + "</button>" +
-      '<button class="step" type="button" data-step-action="look"><span class="step-n">02</span><span class="step-txt"><b class="step-t">Pick a look</b><span class="step-d">Apply Twilight, HDR, Sky Replace, or a video preset</span></span>' + icon("arrowRight", "sm") + "</button>" +
-      '<a class="step" href="#/library"><span class="step-n">03</span><span class="step-txt"><b class="step-t">Deliver</b><span class="step-d">Review Before / After, save to My Library, export or share</span></span>' + icon("arrowRight", "sm") + "</a>" +
-      "</div></section>";
-  }
-  function bindSteps(el) {
-    if (!el) return;
-    el.querySelectorAll("[data-step-action]").forEach((b) => b.addEventListener("click", () => {
-      const a = b.getAttribute("data-step-action");
-      if (a === "upload") { AH.openUploadModal({}); return; }
-      if (a === "look") { const bs = document.querySelector(".browse"); if (bs) bs.scrollIntoView(); }
-    }));
-  }
-  const DRAG_CUE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5"/><path d="m15 7 5 5-5 5"/></svg>';
   function bindTry(hero) {
     const frame = hero.querySelector("#heroFrame"), link = hero.querySelector("#tryTool");
     let cmp = null, busy = 0, goal = 50, at = 50, raf = 0;
-    // a small "Drag to compare" pill rides above the handle until the visitor drags or taps the slider
-    const addCue = (c) => {
-      const handle = c && c.el ? c.el.querySelector(".cmp-handle") : null;
-      if (!handle || handle.querySelector(".cmp-dragcue")) return;
-      const cue = document.createElement("span");
-      cue.className = "cmp-dragcue";
-      cue.setAttribute("aria-hidden", "true");
-      cue.innerHTML = DRAG_CUE + "Drag to compare";
-      handle.appendChild(cue);
-      const hide = () => hero.classList.add("dragged");
-      c.el.addEventListener("pointerdown", hide, { once: true });
-      c.el.addEventListener("keydown", hide, { once: true });
-    };
     const show = async (i, play) => {
       const t = TRY[i].t, mine = ++busy;
       tryAt = i;
       hero.querySelectorAll("[data-try]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.try) === i));
       link.href = "#/t/" + encodeURIComponent(t.id);
-      link.innerHTML = '<span class="hero-tool-txt"><b>Open this tool</b><span class="hero-tool-by">' + esc(t.title) + " by " + esc(t.creator) + "</span></span>" + icon("arrowRight", "sm");
+      link.setAttribute("aria-label", "Open " + t.title + " tool");
+      link.innerHTML = '<span class="hero-tool-txt"><b>' + esc(t.title) + "</b></span>" + icon("arrowRight", "sm");
       frame.innerHTML = AH.compareHTML({ before: t.before, after: t.after, alt: t.title + " result", beforeAlt: "The original photo", eager: true, pos: play && !AH.still() ? 100 : 50 });
       cmp = AH.initCompare(frame);
-      addCue(cmp);
+      if (cmp) {
+        // once the visitor takes the handle, the quiet pulse ring steps aside
+        const hide = () => hero.classList.add("dragged");
+        cmp.el.addEventListener("pointerdown", hide, { once: true });
+        cmp.el.addEventListener("keydown", hide, { once: true });
+      }
       if (play && !AH.still()) {
         const fx = AH.bits(cmp.el, { from: t.before });
         await fx.ready;
@@ -348,9 +323,8 @@
     const old = root.querySelector(".browse");
     if (old) old.outerHTML = browseHTML;
     else {
-      root.innerHTML = tryHTML() + stepsHTML() + AH.sceneHTML() + browseHTML;
+      root.innerHTML = tryHTML() + AH.sceneHTML() + browseHTML;
       bindTry(root.querySelector(".hero"));
-      bindSteps(root.querySelector(".steps"));
       AH.initScene(root.querySelector(".scene"));
       root.querySelectorAll("[data-tools]").forEach((a) => a.addEventListener("click", (e) => {
         e.preventDefault();
