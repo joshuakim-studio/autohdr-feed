@@ -77,7 +77,8 @@
   };
 
   // ---------- visitor files ----------
-  const UNREADABLE = "Your browser can't open this file. Use a JPG, PNG or MP4 in this demo.";
+  const UNREADABLE = "This browser cannot open that file. Add a JPG, PNG or MP4.";
+  const RAW = "This browser cannot open RAW files. Add a JPG or PNG.", isRaw = (f) => /\.(cr2|cr3|crw|nef|nrw|arw|dng|raf|rw2|orf|pef|srw|3fr|iiq|raw)$/i.test(f.name || "");
   const loadImg = (src) => new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -96,7 +97,7 @@
       const c = canvasOf(Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       return { kind: "photo", url: await toUrl(c), name: file.name };
-    } finally { URL.revokeObjectURL(raw); }
+    } catch (e) { throw isRaw(file) ? new Error(RAW) : e; } finally { URL.revokeObjectURL(raw); }
   };
   // Video: kept as is, plus its real length and a frame to use as the poster.
   AH.readVideo = function (file) {
@@ -185,37 +186,60 @@
     AH.copyText(url).then(() => AH.toast(copied || "Link copied", "check"));
   };
 
-  // ---------- bottom sheet ----------
+  // ---------- dialogs ----------
+  // Native dialogs: Esc closes, Tab stays inside, and focus goes back to the button that opened them.
+  AH.dialog = function (title, html, cls) {
+    const d = document.createElement("dialog");
+    d.className = "dlg " + (cls || "");
+    d.setAttribute("aria-label", title);
+    d.innerHTML = '<div class="sheet-panel"><div class="sheet-head"><h2>' + esc(title) + "</h2>" +
+      '<button class="iconbtn" type="button" data-close aria-label="Close">' + AH.icon("close") + '</button></div><div class="sheet-body">' + html + '</div></div><div class="toasts" role="status"></div>';
+    document.body.appendChild(d);
+    const leave = () => d.close();
+    d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+    d.addEventListener("close", () => { window.removeEventListener("hashchange", leave); d.remove(); });
+    window.addEventListener("hashchange", leave);
+    AH.hydrateIcons(d);
+    d.showModal();
+    return d;
+  };
   AH.openSheet = function (opts) {
-    const bg = document.createElement("div");
-    bg.className = "sheet-bg";
-    bg.innerHTML = '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(opts.title) + '">' +
-      '<div class="sheet-head"><b>' + esc(opts.title) + "</b>" +
-      '<button class="iconbtn" data-close aria-label="Close">' + AH.icon("close") + "</button></div>" +
-      (opts.searchable ? '<input class="inp" type="search" placeholder="' + esc(opts.searchable) + '" data-search style="margin-bottom:8px">' : "") +
-      '<div data-opts></div></div>';
-    document.body.appendChild(bg);
-    const list = bg.querySelector("[data-opts]");
+    const d = AH.dialog(opts.title, (opts.searchable ? '<label class="search">' + AH.icon("search", "sm") + '<input type="search" aria-label="' + esc(opts.searchable) + '" placeholder="' + esc(opts.searchable) + '" data-search></label>' : "") + "<div data-opts></div>", "sheet-dlg");
+    const list = d.querySelector("[data-opts]"), s = d.querySelector("[data-search]");
     const draw = (needle) => {
       const n = (needle || "").toLowerCase();
-      list.innerHTML = opts.options
-        .filter((o) => !n || String(o.label).toLowerCase().includes(n) || String(o.sub || "").toLowerCase().includes(n))
-        .map((o, i) => '<button class="opt ' + (o.active ? "active" : "") + '" data-i="' + (opts.options.indexOf(o)) + '">' +
-          '<span>' + esc(o.label) + (o.sub ? " <small>" + esc(o.sub) + "</small>" : "") + "</span>" +
-          (o.active ? AH.icon("check", "sm") : "") + "</button>").join("") || '<div class="empty">No matches</div>';
+      list.innerHTML = opts.options.map((o, i) => (n && !(o.label + " " + (o.sub || "")).toLowerCase().includes(n) ? "" :
+        '<button class="opt' + (o.active ? " active" : "") + '" type="button" data-i="' + i + '"><span>' + esc(o.label) + (o.sub ? " <small>" + esc(o.sub) + "</small>" : "") + "</span>" +
+        (o.active ? AH.icon("check", "sm") : "") + "</button>")).join("") || '<div class="empty">No matches</div>';
     };
     draw("");
-    const close = () => bg.remove();
-    bg.addEventListener("click", (e) => {
-      if (e.target === bg) return close();
-      const opt = e.target.closest(".opt");
-      if (opt) { const o = opts.options[Number(opt.dataset.i)]; close(); if (opts.onPick) opts.onPick(o); return; }
-      if (e.target.closest("[data-close]")) close();
+    if (s) { s.addEventListener("input", () => draw(s.value)); s.focus(); }
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest(".opt");
+      if (b) { d.close(); if (opts.onPick) opts.onPick(opts.options[Number(b.dataset.i)]); }
     });
-    const s = bg.querySelector("[data-search]");
-    if (s) { s.addEventListener("input", () => draw(s.value)); setTimeout(() => s.focus(), 30); }
-    const onKey = (e) => { if (e.key === "Escape") { close(); document.removeEventListener("keydown", onKey); } };
-    document.addEventListener("keydown", onKey);
+    return d;
+  };
+  // Picture tiles for a task, a look or a tool. `attr` names the data attribute each tile carries.
+  AH.tilesHTML = (items, attr) => items.map((t) =>
+    '<button class="ptile" type="button" data-' + attr + '="' + esc(t.id) + '" aria-pressed="' + !!t.active + '"><img src="' + esc(t.img) + '" alt="" loading="lazy"><span><b>' + esc(t.label) + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "") + "</span></button>").join("");
+  AH.toolTile = (tool, active) => ({ id: tool.id, label: tool.title, sub: AH.priceText(tool), img: AH.toolThumb(tool), active });
+
+  // Opens the file picker. Call it straight from a press, or the browser refuses.
+  AH.pickFiles = function (accept, multiple, onFiles) {
+    const i = document.createElement("input");
+    i.type = "file"; i.accept = accept; i.multiple = multiple; i.hidden = true;
+    i.addEventListener("change", () => { i.remove(); if (i.files.length) onFiles(Array.from(i.files)); });
+    i.addEventListener("cancel", () => i.remove());
+    document.body.appendChild(i);
+    i.click();
+  };
+  AH.saveAs = function (url, name) {
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   // ---------- comparison slider ----------
@@ -295,8 +319,8 @@
         const inp = inputs[idx] || {};
         const pct = Math.max(6, ((e - s) / total) * 100);
         const thumb = inp.poster || inp.src || "";
-        return '<button class="fseg" data-seg="' + i + '" data-input="' + idx + '" style="flex:1 1 ' + pct + '%;min-width:46px;background-image:url(\'' + esc(thumb) + '\')" aria-label="Shot ' + (idx + 1) + ' at ' + AH.fmtCue(s, total) + '">' +
-          '<span class="n">' + (idx + 1) + "</span><span class=\"t\">" + AH.fmtCue(s, total) + "</span></button>";
+        return '<button class="fseg" data-seg="' + i + '" data-input="' + idx + '" style="flex:1 1 ' + pct + '%;min-width:46px;background-image:url(\'' + esc(thumb) + '\')" aria-label="Shot ' + (idx + 1) + ' ' + AH.fmtCue(s, total) + ' into the video">' +
+          '<span class="n">' + (idx + 1) + "</span> <span class=\"t\">" + AH.fmtCue(s, total) + "</span></button>";
       }).join("") + "</div>";
     }
     return '<div class="player" data-player>' +

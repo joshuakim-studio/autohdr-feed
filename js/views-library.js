@@ -1,535 +1,215 @@
-/* Views: My Library, the batch upload modal, and the saved tools shelf. */
+/* My Library: every photo, listing and saved tool in one place, plus the listing page where a batch finishes. */
 (function () {
-  const AH = window.AH;
-  const esc = AH.esc;
-  const icon = AH.icon;
+  const AH = window.AH, esc = AH.esc, icon = AH.icon;
   const V = (AH.views = AH.views || {});
+  const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  const isPhoto = (f) => f.kind === "photo", edited = (f) => f.versions.length > 0;
+  // A photo opens in the tool that made it, a new one in the everyday HDR tool.
+  const openHref = (f) => "#/t/" + encodeURIComponent(f.toolId || "model-iris") + AH.param({ file: f.id });
+  const pictureOf = (f) => '<img src="' + esc(AH.lib.thumb(f)) + '" alt="" loading="lazy">' + (isPhoto(f) ? "" : icon("play"));
+  let leave = null;
 
-  AH.libUI = { tab: "all", q: "", listing: "" };
-  const TABS = [["all", "All"], ["listings", "Listings"], ["photos", "Photos"], ["videos", "Videos"], ["saved", "Saved tools"]];
-
-  function tabCounts() {
-    const files = AH.lib.files();
-    return {
-      all: files.length,
-      listings: AH.lib.listings().length,
-      photos: files.filter((f) => f.kind !== "video").length,
-      videos: files.filter((f) => f.kind === "video").length,
-      saved: AH.lib.savedTools().filter((id) => AH.tool(id)).length,
-    };
-  }
-
-  function statusPill(status) {
-    const ready = status === "Ready";
-    return '<span class="ls-status ' + (ready ? "ready" : "draft") + '">' + esc(status || "Draft") + "</span>";
-  }
-
-  function listingCard(l, files) {
-    const own = files.filter((f) => f.listingId === l.id);
-    const photos = own.filter((f) => f.kind !== "video").length;
-    const videos = own.length - photos;
-    const parts = [];
-    if (photos) parts.push(photos + (photos === 1 ? " photo" : " photos"));
-    if (videos) parts.push(videos + (videos === 1 ? " video" : " videos"));
-    const thumbs = own.slice(0, 4).map((f) => '<span class="lsc-th"><img src="' + esc(f.kind === "video" ? (f.poster || "") : (f.after || f.before || "")) + '" alt="" loading="lazy"></span>').join("");
-    return '<article class="lscard" data-listing="' + esc(l.id) + '">' +
-      '<button class="lscard-open" type="button" data-lib-listing="' + esc(l.id) + '" aria-label="Open ' + esc(l.name) + '">' +
-        (own.length ? '<span class="lsc-collage">' + thumbs + "</span>" : '<span class="lsc-collage empty">' + icon("folder") + "</span>") +
-      "</button>" +
-      '<div class="lscard-body">' +
-        '<div class="lscard-top"><h3>' + esc(l.name) + "</h3>" + statusPill(l.status) + "</div>" +
-        '<p class="lscard-sub">' + (parts.length ? parts.join(" · ") : "Empty listing") + (l.sample ? '<span class="ls-tag">Sample project</span>' : "") + "</p>" +
-        '<div class="lscard-foot"><button class="btn xs" type="button" data-lib-listing="' + esc(l.id) + '">View files' + icon("arrowRight", "sm") + "</button></div>" +
-      "</div></article>";
-  }
-
-  function fileCard(f, listings) {
-    const l = listings.find((x) => x.id === f.listingId);
-    const t = AH.tool(f.toolId);
-    const isVideo = f.kind === "video";
-    const src = isVideo ? (f.poster || "") : (f.after || f.before || "");
-    const opts = listings.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === f.listingId ? " selected" : "") + ">" + esc(x.name) + "</option>").join("");
-    return '<article class="lfcard" data-file="' + esc(f.id) + '">' +
-      '<button class="lf-thumb" type="button" data-act="compare" aria-label="' + (isVideo ? "Preview " : "Before and after preview: ") + esc(f.name) + '">' +
-        '<img src="' + esc(src) + '" alt="" loading="lazy">' +
-        (isVideo ? '<span class="lf-play">' + icon("play", "sm") + "</span>" : "") +
-        '<span class="lf-look">' + esc(f.look || "Original") + "</span>" +
-        '<span class="lf-ba">' + icon(isVideo ? "video" : "compare", "sm") + (isVideo ? "Preview" : "Before / After") + "</span>" +
-      "</button>" +
-      '<div class="lf-body">' +
-        '<div class="lf-name" title="' + esc(f.name) + '">' + esc(f.name) + "</div>" +
-        '<div class="lf-sub"><span class="lf-listing">' + esc(l ? l.name : "No listing") + '</span><span class="lf-status ' + (f.status === "Ready" ? "ready" : "draft") + '">' + esc(f.status || "Draft") + "</span>" + (f.sample ? '<span class="ls-tag">Sample</span>' : "") + "</div>" +
-        '<div class="lf-acts">' +
-          '<button class="lf-act" type="button" data-act="compare">' + icon("compare", "sm") + "<span>Before / After</span></button>" +
-          '<a class="lf-act" href="#/t/' + encodeURIComponent(f.toolId) + '" title="Re-edit with ' + esc(t ? t.title : "this tool") + '">' + icon("wand", "sm") + "<span>Re-edit</span></a>" +
-          '<button class="lf-act" type="button" data-act="download">' + icon("down", "sm") + "<span>Download</span></button>" +
-          '<button class="lf-act" type="button" data-act="share">' + icon("share", "sm") + "<span>Share to Feed</span></button>" +
-          '<button class="lf-act danger" type="button" data-act="delete">' + icon("trash", "sm") + "<span>Delete</span></button>" +
-        "</div>" +
-        '<label class="lf-move"><span>Move to</span><select data-act="move" aria-label="Move ' + esc(f.name) + ' to another listing">' + opts + "</select></label>" +
-      "</div></article>";
-  }
-
-  function emptySearch() {
-    return '<div class="empty"><h3>Nothing matches that search</h3><p>Try a different word, or clear the search.</p><button class="btn" type="button" data-lib-clear>Clear search</button></div>';
-  }
-
-  // ------------------------------------------------------------ file actions
-  function downloadFile(f) {
-    const isVideo = f.kind === "video";
-    const url = isVideo ? (f.src || "") : (f.after || f.before || "");
-    if (!url) { AH.toast("Nothing to download for this file", "info"); return; }
-    const a = document.createElement("a");
-    const base = (f.name || "listing-photo").replace(/\.[^.]+$/, "");
-    const m = /\.([a-z0-9]+)(?:$|\?)/i.exec(url.split("?")[0]);
-    const ext = url.indexOf("data:") === 0 ? "jpg" : m ? m[1].toLowerCase() : "jpg";
-    const look = (f.look || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    a.href = url;
-    a.download = isVideo ? (f.name || base + "." + ext) : base + (look ? "-" + look : "") + "." + ext;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    AH.toast("Downloading " + a.download, "check");
-  }
-
-  function shareFile(f) {
-    const t = AH.tool(f.toolId);
-    if (!t) { AH.toast("This file's tool is not available", "info"); return; }
-    const l = AH.lib.listing(f.listingId);
-    if (f.kind === "video") {
-      AH.draft = { toolId: t.id, kind: "video", name: f.name, title: l ? l.name : "", media: { src: f.src, poster: f.poster || "", dur: f.dur || 0, tl: null, inputs: [] } };
-    } else {
-      AH.draft = { toolId: t.id, kind: "photo", name: f.name, title: l ? l.name : "", media: { src: f.after, inputs: f.before ? [{ src: f.before }] : [] } };
-    }
-    location.hash = "#/publish?tool=" + encodeURIComponent(t.id) + "&from=result";
+  AH.listingCardHTML = function (l) {
+    const files = AH.lib.filesIn(l.id), todo = files.filter((f) => isPhoto(f) && !edited(f)).length, pics = files.slice(0, 3);
+    return '<a class="lcard" href="#/library?listing=' + encodeURIComponent(l.id) + '"><span class="lc-pics n' + pics.length + '">' + pics.map((f) => '<img src="' + esc(AH.lib.thumb(f)) + '" alt="" loading="lazy">').join("") + "</span>" +
+      "<b>" + esc(l.name) + "</b><span>" + count(files.length, "file") + (todo ? ", " + todo + " to edit" : "") + (l.sample ? ", sample" : "") + "</span></a>";
+  };
+  function fileCardHTML(f) {
+    const l = f.listingId && AH.lib.listing(f.listingId);
+    return '<article class="lfcard" data-file="' + esc(f.id) + '"><a href="' + openHref(f) + '" aria-label="Open ' + esc(f.name) + '">' + pictureOf(f) + "</a>" +
+      '<div class="lf-row"><div><b>' + esc(f.name) + "</b><span>" + esc((f.look || "Original") + (l ? ", " + l.name : "")) + "</span></div>" +
+      '<button class="iconbtn" type="button" data-menu aria-haspopup="dialog" aria-label="Actions for ' + esc(f.name) + '">' + icon("chevronDown", "sm") + "</button></div></article>";
   }
 
   function undoToast(msg, onUndo) {
-    const host = document.getElementById("toasts");
-    if (!host) return;
-    const el = document.createElement("div");
+    const host = document.getElementById("toasts"), el = document.createElement("div");
     el.className = "toast toast-undo";
     el.innerHTML = icon("trash", "sm") + "<span>" + esc(msg) + '</span><button class="toast-act" type="button">Undo</button>';
     host.appendChild(el);
-    let closed = false;
-    const close = () => { if (closed) return; closed = true; el.classList.add("out"); setTimeout(() => el.remove(), 320); };
+    const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 320); };
     const timer = setTimeout(close, 6000);
-    el.querySelector(".toast-act").addEventListener("click", () => { clearTimeout(timer); close(); onUndo(); });
-    while (host.children.length > 3) host.firstChild.remove();
+    el.querySelector("button").addEventListener("click", () => { clearTimeout(timer); close(); onUndo(); });
+  }
+  async function shareFile(f) {
+    const tool = AH.tool(f.toolId), l = f.listingId && AH.lib.listing(f.listingId);
+    const media = isPhoto(f)
+      ? { src: await AH.lib.latest(f), inputs: [{ src: await AH.lib.url(f, 0) }] }
+      : { src: f.src, poster: f.poster || "", dur: (tool.sample || {}).duration || 0, tl: (tool.sample || {}).timeline || null, inputs: (tool.sample || {}).inputs || [] };
+    AH.draft = { toolId: f.toolId, kind: f.kind, media, name: f.name, title: l ? l.name : "" };
+    location.hash = "#/publish?tool=" + encodeURIComponent(f.toolId) + "&from=result";
+  }
+  function moveFile(f) {
+    AH.openSheet({
+      title: "Move " + f.name,
+      options: AH.lib.listings().map((l) => ({ label: l.name, sub: l.sample ? "Sample" : "", value: l.id, active: l.id === f.listingId })),
+      onPick: (o) => { if (o.value !== f.listingId && AH.lib.moveFile(f.id, o.value)) AH.toast("Moved to " + o.label, "folder"); },
+    });
+  }
+  function fileMenu(f) {
+    const acts = [];
+    if (isPhoto(f) && edited(f)) acts.push(["Download", async () => AH.saveAs(await AH.lib.latest(f), f.name.replace(/\.\w+$/, "") + ".jpg")]);
+    if (isPhoto(f) ? edited(f) : f.src) acts.push(["Share to feed", () => shareFile(f)]);
+    acts.push(["Move to another listing", () => moveFile(f)], ["Delete", () => { AH.lib.deleteFile(f.id); undoToast(f.name + " moved to Trash", () => AH.lib.restoreFile(f.id)); }]);
+    AH.openSheet({ title: f.name, options: acts.map(([label, run]) => ({ label, run })), onPick: (o) => o.run() });
   }
 
-  function openPreview(f) {
-    const l = AH.lib.listing(f.listingId);
-    const t = AH.tool(f.toolId);
-    const isVideo = f.kind === "video";
-    const dlg = document.createElement("dialog");
-    dlg.className = "lib-dlg";
-    dlg.setAttribute("aria-label", "Preview " + f.name);
-    dlg.innerHTML = '<div class="lib-dlg-in">' +
-      '<button class="iconbtn lib-dlg-x" type="button" data-close aria-label="Close preview">' + icon("close") + "</button>" +
-      '<div class="lib-dlg-media" id="libDlgMedia"></div>' +
-      '<div class="lib-dlg-bar">' +
-        "<div><h3>" + esc(f.name) + "</h3><p>" + esc(l ? l.name : "") + (f.look ? " · " + esc(f.look) : "") + (f.sample ? " · Sample project" : "") + "</p></div>" +
-        '<div class="lib-dlg-acts">' +
-          (t ? '<a class="btn sm" href="#/t/' + encodeURIComponent(t.id) + '">' + icon("wand", "sm") + "Re-edit</a>" : "") +
-          '<button class="btn sm" type="button" data-dlg="download">' + icon("down", "sm") + "Download</button>" +
-          '<button class="btn sm" type="button" data-dlg="share">' + icon("share", "sm") + "Share to Feed</button>" +
-        "</div>" +
-      "</div></div>";
-    document.body.appendChild(dlg);
-    const media = dlg.querySelector("#libDlgMedia");
-    if (isVideo) {
-      media.innerHTML = AH.playerHTML({ src: f.src || "", poster: f.poster || "", duration: f.dur || 0, timeline: null, inputs: [] });
-      AH.initPlayer(media, { duration: f.dur || 0 });
-    } else {
-      media.innerHTML = AH.compareHTML({ before: f.before || null, after: f.after || f.before || "", alt: f.name + " after " + (f.look || "edit"), beforeAlt: f.name + " before", eager: true, pos: 50 });
-      AH.initCompare(media, {});
-    }
-    const onHash = () => dlg.close();
-    window.addEventListener("hashchange", onHash);
-    dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-    dlg.addEventListener("close", () => { window.removeEventListener("hashchange", onHash); dlg.remove(); });
-    dlg.querySelector('[data-dlg="download"]').addEventListener("click", () => downloadFile(f));
-    dlg.querySelector('[data-dlg="share"]').addEventListener("click", () => { dlg.close(); shareFile(f); });
-    dlg.showModal();
-  }
-
-  // ------------------------------------------------------------ library view
   V.library = function (root) {
-    const ui = AH.libUI;
-    const q = AH.query();
-    if (q.tab && TABS.some((x) => x[0] === q.tab)) ui.tab = q.tab;
-    if (q.listing) ui.listing = q.listing;
-    if (q.q != null) ui.q = q.q;
+    if (leave) leave();
+    const q = AH.query(), lib = AH.lib, listing = q.listing ? lib.listing(q.listing) : null;
+    const old = { photos: "photo", videos: "video" }[q.tab]; // links from the previous version
+    const tab = q.listing ? "listings" : ["listings", "saved", "trash"].includes(q.tab) ? q.tab : "all";
+    let kind = old || "", needle = "", drawMain;
 
-    root.innerHTML =
-      '<div class="lib view">' +
-        '<div class="lib-head">' +
-          '<div><p class="lib-eyebrow">Your workspace</p><h1>My Library</h1>' +
-          '<p class="lede">Every photo you uploaded, grouped by listing, ready to compare, re-edit, or share.</p></div>' +
-          '<div class="lib-actions">' +
-            '<button class="btn" id="libNewListing" type="button">' + icon("plus", "sm") + "New listing</button>" +
-            '<button class="btn white" id="libUpload" type="button">' + icon("upload", "sm") + "Upload files</button>" +
-          "</div>" +
-        "</div>" +
-        '<div class="lib-bar">' +
-          '<div class="seg" id="libTabs" role="tablist" aria-label="Library views"></div>' +
-          '<form class="search" id="libSearch" role="search">' + icon("search") +
-            '<input type="search" id="libQ" placeholder="Search files, listings, or tools" aria-label="Search My Library" value="' + esc(ui.q) + '">' +
-          "</form>" +
-        "</div>" +
-        '<div id="libBody"></div>' +
-      "</div>";
+    root.innerHTML = '<div class="lib"><nav class="lib-side" aria-label="My Library"><h1>My Library</h1><div class="lib-tabs"></div></nav><div class="lib-main" id="libMain"></div></div>';
+    const main = root.querySelector("#libMain");
+    const savedPosts = () => Object.keys(AH.state.saves).map(AH.feedItem).filter(Boolean);
+    function drawSide() {
+      const n = { all: lib.files().length, listings: lib.listings().length, saved: lib.savedTools().length + savedPosts().length, trash: lib.trash().length };
+      root.querySelector(".lib-tabs").innerHTML = [["all", "All"], ["listings", "Listings"], ["saved", "Saved"], ["trash", "Trash"]].map(([id, label]) =>
+        '<a href="#/library?tab=' + id + '"' + (id === tab ? ' aria-current="page"' : "") + ">" + label + " <em>" + n[id] + "</em></a>").join("");
+    }
+    const head = (title, right) => '<div class="lib-head"><h2>' + title + "</h2>" + (right || "") + "</div>";
+    const NEW = '<button class="btn white" type="button" data-new>New listing</button>';
 
-    const tabsEl = root.querySelector("#libTabs");
-    const bodyEl = root.querySelector("#libBody");
-    const qInput = root.querySelector("#libQ");
-
-    function drawTabs() {
-      const c = tabCounts();
-      tabsEl.innerHTML = TABS.map(([k, label]) =>
-        '<button type="button" role="tab" data-tab="' + k + '" class="' + (ui.tab === k ? "active" : "") + '" aria-selected="' + (ui.tab === k) + '">' +
-        label + " <em>" + (c[k] || 0) + "</em></button>").join("");
+    // ---------- All, Listings, Saved, Trash ----------
+    function drawAll() {
+      main.innerHTML = head("All files", NEW) +
+        '<div class="lib-bar"><div class="seg" role="group" aria-label="File type">' + [["", "All"], ["photo", "Photos"], ["video", "Videos"]].map(([k, l]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '">' + l + "</button>").join("") + "</div>" +
+        '<label class="search">' + icon("search", "sm") + '<input type="search" aria-label="Search your files" placeholder="Search your files" value="' + esc(needle) + '"></label></div><div data-files></div>';
+      drawFiles();
+    }
+    function drawFiles() {
+      const files = lib.files().filter((f) => (!kind || f.kind === kind) && (!needle || [f.name, f.look, (lib.listing(f.listingId) || {}).name].join(" ").toLowerCase().includes(needle.toLowerCase())));
+      main.querySelector("[data-files]").innerHTML = files.length ? '<div class="lfgrid">' + files.map(fileCardHTML).join("") + "</div>"
+        : '<div class="empty"><h3>' + (needle || kind ? "No files match" : "No files yet") + "</h3><p>" + (needle || kind ? "Try another word or type." : "Photos and videos you make are kept here.") + "</p></div>";
+    }
+    function drawListings() {
+      const all = lib.listings();
+      main.innerHTML = head("Listings", NEW) + (all.length ? '<div class="lrow">' + all.map(AH.listingCardHTML).join("") + "</div>" : '<div class="empty"><h3>No listings yet</h3><p>A listing keeps one property\'s photos together.</p></div>');
+    }
+    function drawSaved() {
+      const tools = lib.savedTools().map(AH.tool), posts = savedPosts();
+      main.innerHTML = head("Saved") +
+        (tools.length ? '<h3 class="lib-h3">Tools</h3><div class="grid-tools">' + tools.map(AH.toolCardHTML).join("") + "</div>" : "") +
+        (posts.length ? '<h3 class="lib-h3">Posts</h3><div class="fgrid">' + posts.map((p) => AH.fcardHTML(p)).join("") + "</div>" : "") +
+        (tools.length || posts.length ? "" : '<div class="empty"><h3>Nothing saved yet</h3><p>Tools and posts you save are kept here.</p><a class="btn" href="#/?mode=all">See all tools</a></div>');
+      AH.bindToolHover(main); AH.hydrateLazy(main);
+      const grid = main.querySelector(".fgrid");
+      if (grid) AH.bindFeed(grid);
+    }
+    function drawTrash() {
+      const files = lib.trash();
+      main.innerHTML = head("Trash", files.length ? '<button class="btn" type="button" data-empty>Empty Trash</button>' : "") +
+        (files.length ? '<div class="lfgrid">' + files.map((f) => '<article class="lfcard" data-file="' + esc(f.id) + '"><div class="lf-pic">' + pictureOf(f) + '</div><div class="lf-row"><div><b>' + esc(f.name) + "</b><span>" + esc(f.look || "Original") + '</span></div><button class="btn sm" type="button" data-restore aria-label="Restore ' + esc(f.name) + '">Restore</button></div></article>').join("") + "</div>"
+          : '<div class="empty"><h3>Trash is empty</h3><p>Deleted files stay here until you empty it.</p></div>');
     }
 
-    function drawBody() {
-      const files = AH.lib.files();
-      const listings = AH.lib.listings();
-      const s = (ui.q || "").trim().toLowerCase();
-      const hayFile = (f) => {
-        const l = listings.find((x) => x.id === f.listingId);
-        const t = AH.tool(f.toolId);
-        return [f.name, l ? l.name : "", f.look || "", f.status || "", t ? t.title : ""].join(" ").toLowerCase();
-      };
-      const showFiles = (arr) => '<div class="lib-files">' + arr.map((f) => fileCard(f, listings)).join("") + "</div>";
-      let html = "";
-
-      if (ui.tab === "saved") {
-        const saved = AH.lib.savedTools().map((id) => AH.tool(id)).filter((t) => t && (!s || [t.title, t.creator, (t.categories || []).join(" "), t.summary || ""].join(" ").toLowerCase().indexOf(s) >= 0));
-        html = saved.length
-          ? '<div class="lib-sec-head"><h2>Saved tools</h2><span>' + saved.length + (saved.length === 1 ? " tool" : " tools") + "</span></div>" +
-            '<div class="grid-tools lib-saved">' + saved.map(AH.toolCardHTML).join("") + "</div>"
-          : '<div class="empty"><h3>' + (s ? "No saved tools match that search" : "No saved tools yet") + "</h3>" +
-            "<p>" + (s ? "Try a different word." : "Tap the bookmark on any tool in Create, or on a tool page, and it shows up here.") + "</p>" +
-            (s ? "" : '<a class="btn" href="#/">Browse tools</a>') + "</div>";
-        bodyEl.innerHTML = html;
-        AH.bindToolHover(bodyEl);
-        AH.hydrateLazy(bodyEl);
-        AH.hydrateIcons(bodyEl);
-        return;
+    // ---------- one listing ----------
+    const tiles = new Map(); // fileId -> { el, sig, fx }
+    let look = "";
+    function mainLook(files) {
+      const n = {};
+      files.forEach((f) => { if (AH.LISTING_LOOKS.includes(f.toolId)) n[f.toolId] = (n[f.toolId] || 0) + 1; });
+      return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || "model-iris";
+    }
+    function drawTile(f) {
+      const job = AH.jobs.get(f.id), state = job ? job.state : !isPhoto(f) ? "video" : edited(f) ? "ready" : "original";
+      const sig = state + "|" + f.versions.length + "|" + AH.lib.thumb(f) + "|" + f.name, now = tiles.get(f.id);
+      if (now && now.sig === sig) return now.el;
+      const el = document.createElement("article"), busy = state === "waiting" || state === "editing";
+      el.className = "ltile"; el.dataset.state = state; el.dataset.file = f.id;
+      const words = { waiting: "Waiting", editing: "Editing", original: "Original", failed: job && job.reason }[state] || f.look;
+      el.innerHTML = (busy || state === "failed" ? '<div class="lf-pic">' + pictureOf(f) + "</div>" : '<a class="lf-pic" href="' + openHref(f) + '" aria-label="Open ' + esc(f.name) + '">' + pictureOf(f) + "</a>") +
+        '<div class="lf-row"><div><b>' + esc(f.name) + "</b><span>" + esc(words) + "</span></div>" +
+        (busy ? "" : state === "failed" ? '<button class="btn sm" type="button" data-retry>Retry</button><button class="btn sm ghost" type="button" data-remove>Remove</button>'
+          : '<button class="iconbtn" type="button" data-menu aria-haspopup="dialog" aria-label="Actions for ' + esc(f.name) + '">' + icon("chevronDown", "sm") + "</button>") + "</div>";
+      const tile = { el, sig, fx: null };
+      if (now) {
+        const held = now.el.contains(document.activeElement);
+        now.el.replaceWith(el);
+        if (held) { const b = el.querySelector("a, button"); if (b) b.focus(); }
       }
-
-      if (ui.tab === "listings") {
-        const ls = listings.filter((l) => !s || (l.name + " sample project").toLowerCase().indexOf(s) >= 0);
-        html = ls.length ? '<div class="lib-listings">' + ls.map((l) => listingCard(l, files)).join("") + "</div>" : emptySearch();
-        bodyEl.innerHTML = html;
-        AH.hydrateLazy(bodyEl);
-        AH.hydrateIcons(bodyEl);
-        return;
+      tiles.set(f.id, tile);
+      if (el.isConnected) {
+        if (state === "editing") tile.fx = AH.bits(el.querySelector(".lf-pic"), { from: AH.lib.thumb(f) });
+        else if (now && now.fx) { if (state === "ready") { now.fx.attach(el.querySelector(".lf-pic")); now.fx.settle(AH.lib.thumb(f)); } else now.fx.stop(); }
       }
-
-      if (ui.tab === "photos" || ui.tab === "videos") {
-        const want = ui.tab === "photos" ? "photo" : "video";
-        let arr = files.filter((f) => (f.kind === "video" ? "video" : "photo") === want && (!s || hayFile(f).indexOf(s) >= 0));
-        if (ui.listing) arr = arr.filter((f) => f.listingId === ui.listing);
-        if (arr.length) html = showFiles(arr);
-        else if (s) html = emptySearch();
-        else html = '<div class="empty"><h3>No ' + ui.tab + " yet</h3><p>Upload listing photos and apply a look to fill this tab.</p>" +
-          '<button class="btn white" type="button" data-lib-upload>' + icon("upload", "sm") + "Upload files</button></div>";
-        bodyEl.innerHTML = html;
-        AH.hydrateLazy(bodyEl);
-        AH.hydrateIcons(bodyEl);
-        return;
+      return el;
+    }
+    function drawListing() {
+      const l = lib.listing(listing.id);
+      if (!l) { location.hash = "#/library?tab=listings"; return; }
+      const files = lib.filesIn(l.id), photos = files.filter(isPhoto), done = photos.filter(edited), todo = photos.filter((f) => !edited(f) && !AH.jobs.has(f.id));
+      const busy = photos.some((f) => { const j = AH.jobs.get(f.id); return j && j.state !== "failed"; });
+      look = look || mainLook(files);
+      if (!main.querySelector(".ltiles")) {
+        main.innerHTML = '<div class="lib-head"><div><a class="linkish" href="#/library?tab=listings">Listings</a><h2>' + esc(l.name) + '</h2><p class="lib-sub" role="status"></p></div><div class="lib-acts"></div></div><div class="ltiles lfgrid"></div><p class="lib-foot">Demo downloads are 1600 px JPEGs.</p>';
       }
-
-      if (ui.listing) {
-        const l = listings.find((x) => x.id === ui.listing);
-        if (!l) { ui.listing = ""; return drawBody(); }
-        const own = files.filter((f) => f.listingId === l.id && (!s || hayFile(f).indexOf(s) >= 0));
-        html = '<button class="lib-back" type="button" data-lib-back>' + icon("arrowLeft", "sm") + "All listings</button>" +
-          '<div class="lib-sec-head"><h2>' + esc(l.name) + " " + statusPill(l.status) + "</h2><span>" + (l.sample ? "Sample project · " : "") + own.length + (own.length === 1 ? " file" : " files") + "</span></div>" +
-          (own.length ? showFiles(own)
-            : '<div class="empty"><h3>No files in this listing yet</h3><p>Upload listing photos and apply a look to this listing.</p>' +
-              '<button class="btn white" type="button" data-lib-upload="' + esc(l.name) + '">' + icon("upload", "sm") + "Upload files</button></div>");
-        bodyEl.innerHTML = html;
-        AH.hydrateLazy(bodyEl);
-        AH.hydrateIcons(bodyEl);
-        return;
+      main.querySelector(".lib-sub").textContent = busy ? done.length + " of " + photos.length + " done" : (l.sample ? "Sample project, " : "") + count(files.length, "file");
+      const plan = AH.batchPlan(todo.length, AH.tool(look)), acts = main.querySelector(".lib-acts"), edit = !busy && todo.length;
+      const html = (edit ? '<button class="btn" type="button" data-look-pick aria-haspopup="dialog">Look: ' + esc(AH.tool(look).title) + '</button><button class="btn white" type="button" data-edit>' + esc(plan.label) + "</button>" : "") +
+        (done.length ? '<button class="btn' + (edit ? "" : " white") + '" type="button" data-zip' + (busy ? " disabled" : "") + ">Download all</button>" : "") +
+        (photos.length ? '<a class="btn" href="#/t/pure-allure?listing=' + encodeURIComponent(l.id) + '">Make a video</a>' : "") +
+        (done.length ? '<button class="btn" type="button" data-share-all' + (busy ? " disabled" : "") + ">Share listing</button>" : "") +
+        '<button class="btn' + (files.length ? "" : " white") + '" type="button" data-add>Add photos</button>' +
+        (edit && plan.note ? '<p class="lib-note">' + esc(plan.note) + "</p>" : "");
+      if (acts._html !== html) {
+        const held = acts.contains(document.activeElement);
+        acts.innerHTML = acts._html = html;
+        if (held) (acts.querySelector("button:not(:disabled)") || acts).focus();
       }
-
-      const lsFiltered = listings.filter((l) => !s || (l.name + " sample project").toLowerCase().indexOf(s) >= 0);
-      const filesFiltered = files.filter((f) => !s || hayFile(f).indexOf(s) >= 0);
-      let out = "";
-      if (lsFiltered.length) out += '<div class="lib-sec-head"><h2>Listings</h2><span>' + lsFiltered.length + (lsFiltered.length === 1 ? " listing" : " listings") + '</span></div><div class="lib-listings">' + lsFiltered.map((l) => listingCard(l, files)).join("") + "</div>";
-      if (filesFiltered.length) out += '<div class="lib-sec-head"><h2>Files</h2><span>' + filesFiltered.length + (filesFiltered.length === 1 ? " file" : " files") + "</span></div>" + showFiles(filesFiltered);
-      if (!out) out = emptySearch();
-      bodyEl.innerHTML = out;
-      AH.hydrateLazy(bodyEl);
-      AH.hydrateIcons(bodyEl);
+      const grid = main.querySelector(".ltiles"), ids = new Set(files.map((f) => f.id));
+      tiles.forEach((t, id) => { if (!ids.has(id)) { if (t.fx) t.fx.stop(); t.el.remove(); tiles.delete(id); } });
+      files.forEach((f, i) => { const el = drawTile(f); if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null); });
+    }
+    async function shareListing() {
+      const files = lib.filesIn(listing.id).filter((f) => isPhoto(f) && edited(f)), assets = [];
+      for (const f of files) assets.push({ url: await lib.latest(f), toolId: f.toolId, name: f.name });
+      const top = mainLook(files);
+      AH.draft = { toolId: assets.some((a) => a.toolId === top) ? top : assets[0].toolId, kind: "shoot", assets, name: count(assets.length, "photo") + " from " + listing.name, title: listing.name };
+      location.hash = "#/publish?tool=" + encodeURIComponent(AH.draft.toolId) + "&from=result";
     }
 
-    root.querySelector("#libNewListing").addEventListener("click", () => AH.openUploadModal({ mode: "new" }));
-    root.querySelector("#libUpload").addEventListener("click", () => AH.openUploadModal({ mode: "upload", name: ui.listing && AH.lib.listing(ui.listing) ? AH.lib.listing(ui.listing).name : "" }));
+    if (q.listing && !listing) { main.innerHTML = '<div class="empty"><h2>Listing not found</h2><p>It may be saved in another browser.</p><a class="btn" href="#/library?tab=listings">See your listings</a></div>'; drawMain = () => {}; }
+    else drawMain = listing ? drawListing : { all: drawAll, listings: drawListings, saved: drawSaved, trash: drawTrash }[tab];
 
-    tabsEl.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-tab]");
+    main.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
       if (!b) return;
-      ui.tab = b.dataset.tab;
-      ui.listing = "";
-      drawTabs();
-      drawBody();
-    });
-
-    root.querySelector("#libSearch").addEventListener("submit", (e) => e.preventDefault());
-    qInput.addEventListener("input", () => { ui.q = qInput.value; drawBody(); });
-
-    bodyEl.addEventListener("click", (e) => {
-      if (e.target.closest("[data-save-tool]")) {
-        if (ui.tab === "saved") setTimeout(() => { drawTabs(); drawBody(); }, 30);
-        return;
+      const card = b.closest("[data-file]"), id = card && card.dataset.file, d = b.dataset;
+      if (d.kind != null) { kind = d.kind; main.querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawFiles(); }
+      else if (d.new != null) AH.openUploadModal({});
+      else if (d.menu != null) fileMenu(lib.file(id));
+      else if (d.restore != null) { lib.restoreFile(id); AH.toast("Restored", "check"); }
+      else if (d.empty != null) {
+        const ask = AH.dialog("Empty Trash?", "<p>" + count(lib.trash().length, "file") + ' will be deleted from this browser for good.</p><div class="dlg-act"><button class="btn" type="button" data-close>Keep files</button><button class="btn white" type="button" data-yes>Empty Trash</button></div>');
+        ask.querySelector("[data-yes]").addEventListener("click", () => { ask.close(); lib.emptyTrash(); });
       }
-      if (e.target.closest("[data-lib-clear]")) { ui.q = ""; qInput.value = ""; drawBody(); return; }
-      if (e.target.closest("[data-lib-back]")) { ui.listing = ""; drawTabs(); drawBody(); return; }
-      const upBtn = e.target.closest("[data-lib-upload]");
-      if (upBtn) { AH.openUploadModal({ mode: "upload", name: upBtn.getAttribute("data-lib-upload") || "" }); return; }
-      const listBtn = e.target.closest("[data-lib-listing]");
-      if (listBtn) {
-        ui.listing = listBtn.getAttribute("data-lib-listing");
-        ui.tab = "all";
-        ui.q = "";
-        qInput.value = "";
-        ui.savedScroll = window.scrollY;
-        drawTabs();
-        drawBody();
-        window.scrollTo({ top: 0, behavior: "instant" });
-        return;
+      else if (d.add != null) AH.openUploadModal({ listingId: listing.id });
+      else if (d.edit != null) {
+        const todo = lib.filesIn(listing.id).filter((f) => isPhoto(f) && !edited(f)), plan = AH.batchPlan(todo.length, AH.tool(look));
+        if (plan.n) AH.runListing(listing.id, look, todo.slice(0, plan.n).map((f) => f.id)); else AH.credits.reset();
       }
-      const actBtn = e.target.closest("[data-act]");
-      if (!actBtn || actBtn.tagName === "SELECT") return;
-      const card = actBtn.closest("[data-file]");
-      if (!card) return;
-      const f = AH.lib.file(card.dataset.file);
-      if (!f) return;
-      const act = actBtn.dataset.act;
-      if (act === "compare") { openPreview(f); return; }
-      if (act === "download") { downloadFile(f); return; }
-      if (act === "share") { shareFile(f); return; }
-      if (act === "delete") {
-        const tok = AH.lib.deleteFile(f.id);
-        if (!tok) return;
-        drawTabs();
-        drawBody();
-        undoToast("Deleted " + f.name, () => {
-          AH.lib.restoreFile(tok);
-          drawTabs();
-          drawBody();
-          AH.toast("Restored " + f.name, "check");
-        });
+      else if (d.lookPick != null) {
+        const p = AH.dialog("Look for this listing", '<div class="tilegrid">' + AH.tilesHTML(AH.LISTING_LOOKS.map((x) => AH.toolTile(AH.tool(x), x === look)), "look") + "</div>", "tiles-dlg");
+        p.addEventListener("click", (ev) => { const t = ev.target.closest("[data-look]"); if (t) { look = t.dataset.look; p.close(); drawListing(); } });
       }
-    });
-
-    bodyEl.addEventListener("change", (e) => {
-      const sel = e.target.closest('select[data-act="move"]');
-      if (!sel) return;
-      const card = sel.closest("[data-file]");
-      if (!card) return;
-      const ok = AH.lib.moveFile(card.dataset.file, sel.value);
-      const l = AH.lib.listing(sel.value);
-      if (ok) AH.toast("Moved to " + (l ? l.name : "another listing"), "check");
-      drawTabs();
-      drawBody();
-    });
-
-    drawTabs();
-    drawBody();
-  };
-
-  // ------------------------------------------------------------ batch upload modal
-  let openUp = null;
-
-  AH.openUploadModal = function (opts) {
-    opts = opts || {};
-    if (openUp) { try { openUp.close(); } catch (e) {} }
-    const dlg = document.createElement("dialog");
-    dlg.className = "up-dlg";
-    dlg.setAttribute("aria-label", "New listing batch upload");
-    dlg.innerHTML =
-      '<div class="up-in">' +
-        '<div class="up-head"><div><h2>New listing</h2><p>Upload property photos and apply one look to the whole batch.</p></div>' +
-        '<button class="iconbtn" type="button" data-up-close aria-label="Close upload">' + icon("close") + "</button></div>" +
-        '<div class="up-field"><label class="flabel" for="upAddress">Property address or project name</label>' +
-        '<input class="inp" id="upAddress" maxlength="60" placeholder="742 Sunset Blvd" autocomplete="off" value="' + esc(opts.name || "") + '"></div>' +
-        '<button class="drop up-drop" type="button" id="upDrop">' + icon("upload") +
-          "<b>Drop listing photos here, or click to choose</b><span>RAW preview, JPG, PNG, or WebP. Multiple files welcome.</span></button>" +
-        '<input type="file" id="upFile" accept="image/*" multiple hidden>' +
-        '<div class="up-row"><button class="btn sm" type="button" id="upSample">' + icon("sparkle", "sm") + 'Use 3 sample photos</button><span class="up-count" id="upCount">No files yet</span></div>' +
-        '<div class="up-picked" id="upPicked"></div>' +
-        '<div class="up-field"><span class="flabel" id="upLookLabel">Preset look</span>' +
-        '<div class="looks up-looks" id="upLooks" role="group" aria-labelledby="upLookLabel"></div>' +
-        '<p class="up-look-note" id="upLookNote"></p></div>' +
-        '<div class="up-prog" id="upProg" hidden><b id="upProgTxt"></b><div class="up-prog-bar"><i id="upProgBar"></i></div></div>' +
-        '<div class="up-foot"><button class="btn" type="button" data-up-close>Cancel</button>' +
-        '<button class="btn primary" type="button" id="upGo">Process batch</button></div>' +
-      "</div>";
-    document.body.appendChild(dlg);
-    openUp = dlg;
-
-    const addr = dlg.querySelector("#upAddress");
-    const dropEl = dlg.querySelector("#upDrop");
-    const fileEl = dlg.querySelector("#upFile");
-    const sampleBtn = dlg.querySelector("#upSample");
-    const countEl = dlg.querySelector("#upCount");
-    const pickedEl = dlg.querySelector("#upPicked");
-    const looksEl = dlg.querySelector("#upLooks");
-    const lookNote = dlg.querySelector("#upLookNote");
-    const progEl = dlg.querySelector("#upProg");
-    const progTxt = dlg.querySelector("#upProgTxt");
-    const progBar = dlg.querySelector("#upProgBar");
-    const goBtn = dlg.querySelector("#upGo");
-
-    let picked = [];
-    let lookIdx = 0;
-    let busy = false;
-
-    function drawLooks() {
-      looksEl.innerHTML = AH.LOOKS.map((l, i) =>
-        '<button class="look' + (i === lookIdx ? " active" : "") + '" type="button" data-look="' + i + '" aria-pressed="' + (i === lookIdx) + '">' + esc(l.name) + "</button>").join("");
-      const l = AH.LOOKS[lookIdx];
-      lookNote.textContent = l.name + " · " + l.blurb;
-    }
-
-    function drawPicked() {
-      const n = picked.length;
-      countEl.textContent = n ? n + " " + (n === 1 ? "photo" : "photos") + " ready" : "No files yet";
-      pickedEl.innerHTML = picked.map((p, i) =>
-        '<span class="up-pick"><img src="' + esc(p.thumb) + '" alt=""><em>' + esc(p.name) + "</em>" +
-        '<button type="button" data-up-remove="' + i + '" aria-label="Remove ' + esc(p.name) + '">' + icon("close", "sm") + "</button></span>").join("");
-      const allSample = n > 0 && picked.every((p) => p.sample);
-      sampleBtn.innerHTML = icon("sparkle", "sm") + "Use 3 sample photos";
-      sampleBtn.classList.toggle("on", allSample);
-      sampleBtn.setAttribute("aria-pressed", allSample ? "true" : "false");
-    }
-
-    function addFiles(list) {
-      let added = 0, skipped = 0;
-      Array.from(list || []).forEach((f) => {
-        if (!/^image\//.test(f.type || "")) { skipped++; return; }
-        if (picked.length >= 12) { skipped++; return; }
-        picked.push({ sample: false, file: f, name: f.name || "photo-" + (picked.length + 1) + ".jpg", thumb: URL.createObjectURL(f) });
-        added++;
-      });
-      if (skipped && !added) AH.toast("Photos only in this demo: JPG, PNG, or WebP", "info");
-      else if (skipped) AH.toast("Added " + added + ". Up to 12 photos per batch.", "info");
-      drawPicked();
-    }
-
-    function close() { if (dlg.open) dlg.close(); }
-
-    dlg.addEventListener("close", () => {
-      picked.forEach((p) => { if (!p.sample && p.thumb) URL.revokeObjectURL(p.thumb); });
-      picked = [];
-      dlg.remove();
-      if (openUp === dlg) openUp = null;
-    });
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-    dlg.querySelectorAll("[data-up-close]").forEach((b) => b.addEventListener("click", close));
-
-    dropEl.addEventListener("click", () => fileEl.click());
-    dropEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileEl.click(); } });
-    fileEl.addEventListener("change", () => { const f = Array.from(fileEl.files || []); fileEl.value = ""; if (f.length) addFiles(f); });
-    AH.dropZone(dropEl, (files) => addFiles(files));
-
-    pickedEl.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-up-remove]");
-      if (!b) return;
-      const i = Number(b.getAttribute("data-up-remove"));
-      const p = picked[i];
-      if (p && !p.sample && p.thumb) URL.revokeObjectURL(p.thumb);
-      picked.splice(i, 1);
-      drawPicked();
-    });
-
-    sampleBtn.addEventListener("click", () => {
-      picked.forEach((p) => { if (!p.sample && p.thumb) URL.revokeObjectURL(p.thumb); });
-      picked = AH.SAMPLE_RAW.map((src, i) => ({ sample: true, name: "sample-photo-" + (i + 1) + ".jpg", thumb: src }));
-      if (!addr.value.trim()) addr.value = "742 Sunset Blvd";
-      drawPicked();
-    });
-
-    looksEl.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-look]");
-      if (!b || busy) return;
-      lookIdx = Number(b.getAttribute("data-look"));
-      drawLooks();
-    });
-
-    async function process() {
-      if (busy) return;
-      if (!picked.length) { AH.toast("Add at least one photo, or use 3 sample photos", "info"); return; }
-      busy = true;
-      const look = AH.LOOKS[lookIdx];
-      const rawName = addr.value.trim();
-      const name = rawName || (picked.every((p) => p.sample) ? "742 Sunset Blvd" : "Untitled listing");
-      const n = picked.length;
-      progEl.hidden = false;
-      progTxt.textContent = "Enhancing " + n + " " + (n === 1 ? "photo" : "photos") + " with " + look.name + "...";
-      progBar.style.width = "0%";
-      requestAnimationFrame(() => { progBar.style.width = "100%"; });
-      goBtn.disabled = true;
-      goBtn.textContent = "Processing...";
-      dlg.querySelectorAll("[data-up-close]").forEach((b) => { b.disabled = true; });
-
-      const batch = picked.slice();
-      const work = (async () => {
-        const recs = [];
-        for (const p of batch) {
-          try {
-            const read = p.sample ? p.thumb : (await AH.readPhoto(p.file)).url;
-            let graded = read;
-            try { graded = await AH.previewLook(read, look.before, look.after); } catch (e) { graded = read; }
-            const after = await AH.lib.toDataUrl(graded, 720, 0.74);
-            const before = await AH.lib.toDataUrl(read, 420, 0.6).catch(() => "");
-            recs.push({ name: p.name, kind: "photo", toolId: look.toolId, look: look.name, status: "Ready", before: before, after: after });
-          } catch (e) { /* unreadable file: skip */ }
-        }
-        return recs;
-      })();
-      const done = await Promise.all([work, new Promise((ok) => setTimeout(ok, 1500))]);
-      const recs = done[0];
-      if (!recs.length) {
-        busy = false;
-        progEl.hidden = true;
-        goBtn.disabled = false;
-        goBtn.textContent = "Process batch";
-        dlg.querySelectorAll("[data-up-close]").forEach((b) => { b.disabled = false; });
-        AH.toast("Could not read those files. Try JPG or PNG photos.", "info");
-        return;
+      else if (d.zip != null) {
+        b.disabled = true; b.textContent = "Packing";
+        try { await AH.downloadListing(listing.id); } catch (err) { AH.toast("The download could not be made", "info"); }
+        b.disabled = false; b.textContent = "Download all";
       }
-      let listing = AH.lib.listings().find((l) => l.name.toLowerCase() === name.toLowerCase());
-      if (!listing) listing = AH.lib.addListing(name);
-      AH.lib.addFiles(listing.id, recs);
-      AH.lib.addActivity("Processed " + recs.length + " " + (recs.length === 1 ? "photo" : "photos") + " · " + listing.name);
-      AH.lib.persist();
-      close();
-      AH.libUI.tab = "all";
-      AH.libUI.q = "";
-      AH.libUI.listing = "";
-      AH.toast(listing.name + " · " + recs.length + " " + (recs.length === 1 ? "photo" : "photos") + " added to My Library", "check");
-      if ((location.hash || "#/") === "#/library") {
-        const root = document.getElementById("main");
-        if (AH.views.library) AH.views.library(root);
-        window.scrollTo({ top: 0, behavior: "instant" });
-      } else {
-        location.hash = "#/library";
-      }
-    }
-    goBtn.addEventListener("click", process);
+      else if (d.shareAll != null) shareListing();
+      else if (d.retry != null) AH.runListing(listing.id, AH.jobs.get(id).toolId, [id]);
+      else if (d.remove != null) { AH.jobs.delete(id); lib.deleteFile(id); undoToast("Moved to Trash", () => lib.restoreFile(id)); }
+    });
+    main.addEventListener("input", (e) => { if (e.target.type === "search") { needle = e.target.value.trim(); drawFiles(); } });
 
-    drawLooks();
-    drawPicked();
-    dlg.showModal();
-    if (opts.files && opts.files.length) addFiles(opts.files);
-    setTimeout(() => { if (dlg.open) addr.focus(); }, 40);
+    const onLib = () => { if (!main.isConnected) return leave && leave(); drawSide(); if (tab === "all" && main.querySelector("[data-files]")) drawFiles(); else drawMain(); };
+    const onCredits = () => { if (main.isConnected && listing) drawMain(); };
+    window.addEventListener("ah:lib", onLib); window.addEventListener("ah:state", onCredits);
+    leave = () => { window.removeEventListener("ah:lib", onLib); window.removeEventListener("ah:state", onCredits); tiles.forEach((t) => t.fx && t.fx.stop()); leave = null; };
+    drawSide();
+    drawMain();
   };
 })();

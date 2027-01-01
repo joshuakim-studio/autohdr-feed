@@ -90,6 +90,7 @@
       };
     });
   }
+  AH.idb = idb;
   function refreshMine() {
     mine = state.myPosts.map((p) => {
       let missing = false;

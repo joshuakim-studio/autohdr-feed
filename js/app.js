@@ -12,12 +12,12 @@
   AH.directPost = false;
 
   const FOOTER =
-    '<footer class="foot"><span class="foot-credit"><span>AutoHDR UI/UX bounty prototype · Demo data from the official starter kit · No sign-in, files stay in your browser.</span>' +
+    '<footer class="foot"><span class="foot-credit"><span>AutoHDR UI/UX bounty prototype. Demo data from the official starter kit. Files stay in your browser.</span>' +
     '<span class="fcredit"><a class="fcredit-name" href="#/notes">Chanwoo (Joshua) Kim</a>' +
     '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
-    '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
+    '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/notes">Design Notes</a></span></footer>';
 
   function setActiveNav(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -27,8 +27,6 @@
   }
 
   function updateHeader() {
-    const s = document.getElementById("streakN");
-    if (s) { s.textContent = AH.streak(); s.parentNode.hidden = !AH.streak(); }
     const b = document.getElementById("hdrBack");
     const inSub = document.body.classList.contains("is-tool") || currentViewHash && /^#\/(post|publish|u|t)\b/.test(currentViewHash);
     if (b) { b.hidden = !inSub; b.classList.toggle("visible", !!inSub); }
@@ -63,7 +61,7 @@
     } else if (path === "leaders") {
       title = "Leaderboard · AutoHDR";
       V.leaders(root);
-      setActiveNav("leaders");
+      setActiveNav("feed");
     } else if (path === "notes") {
       title = "Design Notes · AutoHDR";
       V.notes(root);
@@ -71,7 +69,7 @@
     } else if (path === "publish") {
       title = "Publish · AutoHDR";
       V.publish(root);
-      setActiveNav("create");
+      setActiveNav("feed");
     } else if (path === "u" && seg[1]) {
       title = decodeURIComponent(seg[1]) + " · AutoHDR";
       V.creator(root, { name: seg[1] });
@@ -91,7 +89,7 @@
 
   // The page behind a post is not re-rendered on close, so carry likes, saves and stars over to its cards.
   function syncCards() {
-    root.querySelectorAll("[data-like]").forEach((b) => { b.classList.toggle("on", !!AH.state.likes[b.dataset.like]); b.querySelector("span:last-child").textContent = AH.fmtNum(AH.likesOf(AH.feedItem(b.dataset.like))); });
+    root.querySelectorAll("[data-like]").forEach((b) => { b.classList.toggle("on", !!AH.state.likes[b.dataset.like]); b.querySelector(".n").textContent = AH.fmtNum(AH.likesOf(AH.feedItem(b.dataset.like))); });
     root.querySelectorAll("[data-save]").forEach((b) => b.classList.toggle("on", !!AH.state.saves[b.dataset.save]));
     root.querySelectorAll("[data-rated]").forEach((el) => { const it = AH.feedItem(el.dataset.rated), n = AH.ratingCountOf(it); if (n) el.innerHTML = AH.ratingOf(it).toFixed(1) + " <em>(" + n + ")</em>"; });
   }
@@ -142,14 +140,17 @@
       }
     }
     renderMain(h);
-    const list = /^#\/(\?|create\?)/.test(h) && root.querySelector(".browse");
-    if (!list) window.scrollTo({ top: 0, behavior: "instant" });
-    else { // a filtered list opens at the list, and stays put when it is already in view
-      const y = list.getBoundingClientRect().top;
-      if (y < 50 || y > innerHeight * 0.55) list.scrollIntoView({ block: "start", behavior: "instant" });
-    }
+    window.scrollTo({ top: 0, behavior: "instant" });
     isInitial = false;
   }
+
+  // Change page without a new history entry: switching tools should not pile up behind Back.
+  AH.setHash = function (hash) { history.replaceState(history.state, "", hash); currentViewHash = hash; };
+  AH.go = function (hash) {
+    AH.setHash(hash);
+    renderMain(hash);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
 
   // header back button
   const backBtn = document.getElementById("hdrBack");
@@ -192,7 +193,7 @@
   window.addEventListener("hashchange", () => { trackDepth(); go(); });
   window.addEventListener("ah:state", updateHeader);
   document.addEventListener("keydown", (e) => {
-    if (!modalRoot.innerHTML || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!modalRoot.innerHTML || document.querySelector("dialog[open]") || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape" && AH.closePost) AH.closePost();
     if (e.key === "ArrowRight" && AH.stepPost) AH.stepPost(1);
     if (e.key === "ArrowLeft" && AH.stepPost) AH.stepPost(-1);
@@ -207,6 +208,8 @@
     if (!AH.lib || !AH.credits) return;
     const cr = AH.credits;
     const n1 = document.getElementById("creditsN"), n2 = document.getElementById("acctCredits"), bar = document.getElementById("acctBar");
+    const reset = document.getElementById("acctReset");
+    if (reset) reset.hidden = cr.balance === cr.start;
     if (n1) n1.textContent = cr.balance;
     if (n2) n2.textContent = cr.balance;
     if (bar) bar.style.width = Math.round((cr.balance / cr.total) * 100) + "%";
@@ -229,6 +232,8 @@
   if (acctBtn) acctBtn.addEventListener("click", toggleAcct);
   if (creditsBtn) creditsBtn.addEventListener("click", toggleAcct);
   if (hdrUpload) hdrUpload.addEventListener("click", () => AH.openUploadModal({}));
+  const acctReset = document.getElementById("acctReset");
+  if (acctReset) acctReset.addEventListener("click", () => { AH.credits.reset(); creditsBtn.focus(); });
   if (acctPop) acctPop.addEventListener("click", (e) => { if (e.target.closest("a")) setAcct(false); });
   document.addEventListener("click", (e) => {
     if (acctPop && !acctPop.hidden && !e.target.closest("#acctPop") && !e.target.closest("#acctBtn") && !e.target.closest("#creditsBtn")) setAcct(false);

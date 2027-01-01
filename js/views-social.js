@@ -54,12 +54,23 @@
       "<h2>Request a shoot <span>(demo)</span></h2>" +
       '<p class="inq-lead">Prototype preview: no message was sent and no contact details are stored.</p>' +
       "<p>In the live product this would open a short brief for <b>" + esc(name) + "</b>: the location, the date, and the rooms or exterior shots you need.</p>" +
-      '<div class="mo-act"><button class="btn primary" type="button" data-close>Got it</button></div>';
+      '<div class="mo-act"><button class="btn white" type="button" data-close>Got it</button></div>';
     document.body.appendChild(dlg);
     dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
     dlg.addEventListener("close", () => dlg.remove());
     dlg.showModal();
   }
+
+  // Recreate opens the same tool with the same inputs. A whole shoot opens Full Listing with the look it used most.
+  function recreateHref(it) {
+    if (it.kind !== "shoot") return "#/t/" + encodeURIComponent(it.toolId) + "?recreate=" + encodeURIComponent(it.id);
+    const n = {};
+    (it.assets || []).forEach((x) => { if (AH.LISTING_LOOKS.includes(x.toolId)) n[x.toolId] = (n[x.toolId] || 0) + 1; });
+    return "#/?mode=listing&look=" + encodeURIComponent(Object.keys(n).sort((x, y) => n[y] - n[x])[0] || "model-iris");
+  }
+  // Feed and Leaderboard are two views of one community.
+  const switchHTML = (now, title) => '<h1 class="sr">' + title + '</h1><nav class="seg comm-switch" aria-label="Community">' +
+    [["feed", "Feed"], ["leaders", "Leaderboard"]].map(([id, label]) => '<a href="#/' + id + '"' + (id === now ? ' aria-current="page"' : "") + ">" + label + "</a>").join("") + "</nav>";
 
   // ---------------------------------------------------------------- feed card
   function fcardHTML(it, opts) {
@@ -76,7 +87,7 @@
       const nPhoto = (it.assets || []).filter((a) => a.kind === "photo").length;
       const nVid = (it.assets || []).length - nPhoto;
       mediaHTML = '<div class="fmedia" data-media data-id="' + esc(it.id) + '">' +
-        '<button class="fopen" data-open="' + esc(it.id) + '" aria-label="Open shoot">' +
+        '<button class="fopen" data-open="' + esc(it.id) + '"><span class="sr">Open shoot, </span>' +
         '<div class="fcollage">' + assets.map((a) => '<img src="' + esc(a.poster || a.src) + '" alt="" loading="lazy">').join("") + "</div>" +
         '<span class="more">' + (nVid ? nPhoto + " photo" + (nPhoto === 1 ? "" : "s") + ", " + nVid + " clip" + (nVid > 1 ? "s" : "") : (it.count || assets.length) + " photos") + "</span></button>" +
         '<span class="fbadge">' + icon("layers", "sm") + "Shoot</span>" +
@@ -108,15 +119,8 @@
     }
 
     const toolLine = it.kind === "shoot"
-      ? '<a class="ftool" href="#/post/' + encodeURIComponent(it.id) + '">Shoot · ' + (function () { const n = it.assets ? new Set(it.assets.map((a) => a.toolId)).size : 0; return n + " tool" + (n === 1 ? "" : "s") + " used"; })() + "</a>"
-      : t ? '<a class="ftool" href="#/t/' + encodeURIComponent(t.id) + '">made with <b>' + esc(t.title) + "</b> · by " + esc(t.creator) + "</a>" : "";
-
-    const recreateHref = it.kind === "shoot"
-      ? (function () {
-          const a = (it.assets || [])[0];
-          return a ? "#/t/" + encodeURIComponent(a.toolId) + "?recreate=" + encodeURIComponent(a.id) : "#/feed";
-        })()
-      : "#/t/" + encodeURIComponent(it.toolId) + "?recreate=" + encodeURIComponent(it.id);
+      ? '<a class="ftool" href="#/post/' + encodeURIComponent(it.id) + '">Shoot, ' + (function () { const n = it.assets ? new Set(it.assets.map((a) => a.toolId)).size : 0; return n + " tool" + (n === 1 ? "" : "s") + " used"; })() + "</a>"
+      : t ? '<a class="ftool" href="#/t/' + encodeURIComponent(t.id) + '">made with <b>' + esc(t.title) + "</b> by " + esc(t.creator) + "</a>" : "";
 
     return '<article class="fcard" data-card="' + esc(it.id) + '">' + mediaHTML +
       '<div class="finfo">' +
@@ -127,10 +131,10 @@
       "</div>" +
       toolLine +
       '<div class="factions">' +
-      '<button class="act like ' + (liked ? "on" : "") + '" type="button" data-like="' + esc(it.id) + '" aria-label="Like">' + icon("heart", "sm") + "<span>" + AH.fmtNum(AH.likesOf(it)) + "</span></button>" +
+      '<button class="act like ' + (liked ? "on" : "") + '" type="button" data-like="' + esc(it.id) + '"><span class="sr">Like, </span>' + icon("heart", "sm") + '<span class="n">' + AH.fmtNum(AH.likesOf(it)) + "</span></button>" +
       '<button class="act save ' + (saved ? "on" : "") + '" type="button" data-save="' + esc(it.id) + '" aria-label="Save">' + icon("bookmark", "sm") + "</button>" +
       '<button class="act" type="button" data-share="' + esc(it.id) + '" aria-label="Share">' + icon("share", "sm") + "</button>" +
-      '<a class="act recreate" href="' + recreateHref + '">' + icon("wand", "sm") + "Recreate</a>" +
+      '<a class="act recreate" href="' + recreateHref(it) + '">' + icon("wand", "sm") + "Recreate</a>" +
       "</div></div></article>";
   }
   AH.fcardHTML = fcardHTML;
@@ -155,13 +159,13 @@
       const on = AH.toggleLike(id);
       b.classList.toggle("on", on);
       const it = AH.feedItem(id);
-      b.querySelector("span").textContent = AH.fmtNum(AH.likesOf(it));
+      b.querySelector(".n").textContent = AH.fmtNum(AH.likesOf(it));
     }));
     root.querySelectorAll("[data-save]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault();
       const on = AH.toggleSave(b.dataset.save);
       b.classList.toggle("on", on);
-      AH.toast(on ? "Saved to your collection" : "Removed from saved", "check");
+      AH.toast(on ? "Saved to My Library" : "Removed from saved", "check");
     }));
     root.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault();
@@ -229,8 +233,8 @@
         '<h2><a href="#/post/' + encodeURIComponent(topWeek.id) + '">' + esc(tt ? tt.title : topWeek.title) + "</a></h2>" +
         '<div class="spot-meta">' + AH.avatarHTML(topWeek.author) + "<span>" + esc(topWeek.author) + ", " + AH.likesOf(topWeek).toLocaleString("en-US") + " likes</span></div>" +
         '<div class="spot-actions">' + (topWeek.kind === "shoot"
-          ? '<a class="btn primary sm" href="#/post/' + encodeURIComponent(topWeek.id) + '">Open shoot</a>'
-          : '<a class="btn primary sm" href="#/t/' + encodeURIComponent(topWeek.toolId) + "?recreate=" + encodeURIComponent(topWeek.id) + '">' + icon("wand", "sm") + "Recreate</a>") +
+          ? '<a class="btn sm" href="#/post/' + encodeURIComponent(topWeek.id) + '">Open shoot</a>'
+          : '<a class="btn sm" href="#/t/' + encodeURIComponent(topWeek.toolId) + "?recreate=" + encodeURIComponent(topWeek.id) + '">' + icon("wand", "sm") + "Recreate</a>") +
         "</div></div></div>" +
         '<div class="spot-side">' + rising.map((r) => {
           const rt = r.toolId ? AH.tool(r.toolId) : null;
@@ -249,27 +253,23 @@
 
     const daily = '<div class="daily"><span class="k">' + icon("moon", "sm") + "Tonight's challenge</span><h3>" + AH.challenge.title + "</h3>" +
       "<p>" + (AH.challenge.done() ? "You are in. See who else entered." : "Post a twilight or sunset look for +" + AH.challenge.xp + " XP. Ends in " + AH.cdHTML("day")) + "</p>" +
-      '<div class="row"><a class="btn xs white" href="#/t/preset-pink-silk">Make one</a><a href="' + href({ time: "today", sort: "new", fresh: "", kind: "all", challenge: "1", tool: "", rating: "any" }) + '">See entries</a></div></div>';
+      '<div class="row"><a class="btn sm" href="#/t/preset-pink-silk">Make one</a><a href="' + href({ time: "today", sort: "new", fresh: "", kind: "all", challenge: "1", tool: "", rating: "any" }) + '">See entries</a></div></div>';
 
     const first = showSpot ? AH.newcomerPosts().slice(0, 8) : [];
     const laneHTML = first.length
       ? '<section class="lane" aria-label="First posts"><div class="lane-head"><h2>First posts</h2><p>New photographers stay here until their fourth post.</p></div><div class="mw-strip">' + daily + first.map(AH.miniCardHTML).join("") + "</div></section>"
       : "";
 
-    const xp = AH.state.xp, streak = AH.streak(), posts = AH.state.myPosts.length;
-    const railHTML = '<aside class="rail"><div class="railcard"><h3>This week\'s leaders <a href="#/leaders">See all</a></h3><div class="sub">Ranked by recreates · Awards lock in ' + AH.cdHTML("week") + "</div>" +
+    const railHTML = '<aside class="rail"><div class="railcard"><h3>This week\'s leaders <a href="#/leaders">See all</a></h3><div class="sub">Ranked by recreates. Awards lock in ' + AH.cdHTML("week") + "</div>" +
       AH.leaderboard("week").slice(0, 5).map((c, i) => '<a class="rrow" href="#/u/' + encodeURIComponent(c.name) + '"><span class="rrank">' + (i + 1) + "</span>" + AH.avatarHTML(c.name) +
-        '<span class="rname">' + esc(c.name) + '</span><span class="rpts">' + c.recreates.toLocaleString("en-US") + " rec</span></a>").join("") + "</div>" + daily +
-      '<div class="railcard"><div class="you-card">' + AH.avatarHTML("You", "me") + "<div><b>Level " + AH.levelOfPoints(xp * 2) + "</b><span>" +
-      (xp ? xp + " XP, " + posts + " post" + (posts === 1 ? "" : "s") + (streak ? ", " + streak + " day streak" : "") : "Your first render earns 10 XP") + "</span></div></div></div></aside>";
+        '<span class="rname">' + esc(c.name) + '</span><span class="rpts">' + c.recreates.toLocaleString("en-US") + " rec</span></a>").join("") + "</div>" + daily + "</aside>";
 
     const PAGE = phone ? 8 : 18, SPLIT = first.length ? (phone ? 3 : 6) : 0;
     const card = (it) => fcardHTML(it, { win: topWeek && it.id === topWeek.id, isNew: AH.inWindow(it, "today") });
     const cols = (list) => (list.length ? '<div class="fcols">' + list.map(card).join("") + "</div>" : "");
 
     root.innerHTML =
-      '<div class="feed-head"><div><h1>Live Feed</h1><p class="lede">Real results from the community. Tap Recreate to make one yours.</p></div>' +
-      '<a class="btn white" href="#/publish">' + icon("plus", "sm") + "Publish your work</a></div>" +
+      '<div class="comm-head">' + switchHTML("feed", "Live Feed") + '<a class="btn white" href="#/publish">Publish your work</a></div>' +
       '<div class="feed-controls"><nav class="seg" aria-label="Feed type">' +
       [["all", "All"], ["photo", "Photos"], ["video", "Videos"], ["shoot", "Shoots"]].map(([k, l]) => '<a href="' + href({ kind: k }) + '" class="' + (kind === k ? "active" : "") + '"' + (kind === k ? ' aria-current="true"' : "") + ">" + l + "</a>").join("") + "</nav>" +
       '<div class="filters">' +
@@ -282,7 +282,7 @@
       '<div class="feed-layout"><div class="feed-grid">' +
       (items.length
         ? cols(items.slice(0, SPLIT)) + laneHTML + cols(items.slice(SPLIT, PAGE)) + '<button class="btn more" type="button" id="more" hidden></button>'
-        : '<div class="empty"><h2>Nothing here yet</h2><p>Try a wider time range, or post the first one.</p><a class="btn primary" href="#/publish">Publish your work</a> <a class="btn" href="#/feed">Reset filters</a></div>') +
+        : '<div class="empty"><h2>Nothing here yet</h2><p>Try a wider time range, or post the first one.</p><a class="btn" href="#/feed">Reset filters</a></div>') +
       "</div>" + railHTML + "</div>";
 
     bindFeed(root);
@@ -315,7 +315,7 @@
   V.postOverlay = function (postId, dir) {
     const post = AH.feedItem(postId);
     const host = document.getElementById("modal-root");
-    if (!post) { host.innerHTML = '<div class="overlay"><div class="sheet-panel"><b>Post not found</b><button class="btn" data-close>Close</button></div></div>'; return; }
+    if (!post) { host.innerHTML = '<div class="overlay"><div class="empty"><h2>Post not found</h2><p>It may have been removed.</p><a class="btn" href="#/feed">Open the feed</a></div></div>'; return; }
     document.body.classList.add("noscroll");
     let sel = 0;
     const isShoot = post.kind === "shoot";
@@ -334,7 +334,6 @@
     }
     AH.stepPost = step;
     const stepHTML = (d, label, ic) => '<button class="pstep ' + (d < 0 ? "prev" : "next") + '" type="button" data-step="' + d + '" aria-label="' + label + '"' + (near(d) ? "" : " disabled") + ">" + icon(ic) + "</button>";
-    const recreateHref = (it) => "#/t/" + encodeURIComponent(it.toolId) + "?recreate=" + encodeURIComponent(it.id);
 
     function currentItem() {
       if (!isShoot) return post;
@@ -367,7 +366,7 @@
       const inputs = (m && m.inputs) || [];
       const related = AH.filterFeed({ tool: it.toolId, sort: "top" }).filter((x) => x.id !== it.id).slice(0, 3);
       return '<div class="pauthor">' + AH.avatarHTML(post.author, "lg") +
-        '<div class="who"><b><a href="#/u/' + encodeURIComponent(post.author) + '" style="text-decoration:none">' + esc(post.author) + '</a></b><span>' + AH.timeAgo(post.publishedAt) + " · " + esc(post.title) + (isShoot ? " · " + post.count + " photos" : "") + "</span></div>" +
+        '<div class="who"><b><a href="#/u/' + encodeURIComponent(post.author) + '" style="text-decoration:none">' + esc(post.author) + '</a></b><span>' + AH.timeAgo(post.publishedAt) + ", " + esc(post.title) + (isShoot ? ", " + post.count + " photos" : "") + "</span></div>" +
         (post.author !== "You" ? '<button class="followbtn ' + (AH.state.follows[post.author] ? "on" : "") + '" type="button" data-follow="' + esc(post.author) + '">' + (AH.state.follows[post.author] ? "Following" : "Follow") + "</button>" : "") +
         "</div>" +
         "<h2>" + esc(t ? t.title : post.title) + "</h2>" +
@@ -383,7 +382,8 @@
         '<button class="act save ' + (saved ? "on" : "") + '" type="button" data-psave>' + icon("bookmark", "sm") + (saved ? "Saved" : "Save") + "</button>" +
         '<button class="act" type="button" data-pshare>' + icon("share", "sm") + "Share</button>" +
         "</div>" +
-        '<a class="btn primary big" href="' + recreateHref(it) + '" data-recreate>' + icon("wand", "sm") + "Recreate this look</a>" +
+        '<a class="btn white big" href="' + recreateHref(post) + '" data-recreate>' + icon("wand", "sm") + (isShoot ? "Recreate this shoot</a>" : "Recreate this look</a>") +
+        (isShoot ? '<a class="btn big" href="' + recreateHref(it) + '" data-recreate>' + (it.kind === "video" ? "Recreate this video</a>" : "Recreate this photo</a>") : "") +
         (t ? '<h3>Made with</h3><a class="toolcard2" href="#/t/' + encodeURIComponent(t.id) + '">' +
           '<span class="tc-thumb"><img src="' + esc(t.poster || t.after || "") + '" alt="" loading="lazy"></span>' +
           '<span><span class="tc-k">' + AH.KIND_SINGULAR[t.kind] + "</span><b>" + esc(t.title) + "</b><span>by " + esc(t.creator) + "</span></span>" + icon("chevronRight", "sm") + "</a>" : "") +
@@ -409,7 +409,7 @@
         '<div class="pinfo" data-pinfo>' + infoHTML(it) + "</div></div></div>" +
         '<button class="xclose" type="button" data-close aria-label="Close">' + icon("close") + "</button>" +
         '<div class="pdock">' + stepHTML(-1, "Previous post", "arrowLeft") +
-        '<a class="btn primary" href="' + recreateHref(it) + '" data-recreate>' + icon("wand", "sm") + "Recreate</a>" + stepHTML(1, "Next post", "arrowRight") + "</div>";
+        '<a class="btn white" href="' + recreateHref(post) + '" data-recreate>' + icon("wand", "sm") + "Recreate</a>" + stepHTML(1, "Next post", "arrowRight") + "</div>";
       const hold = host.querySelector("[data-hold]");
       compareApi = AH.initCompare(hold, { animate: it.kind === "photo" && !(AH.mediaOf(it).before) ? false : true });
       if (it.kind === "video") {
@@ -443,7 +443,7 @@
         likeBtn.querySelector("span").textContent = AH.fmtNum(AH.likesOf(it)) + " Like";
       });
       const saveBtn = scope.querySelector("[data-psave]");
-      if (saveBtn) saveBtn.addEventListener("click", () => { const on = AH.toggleSave(it.id); saveBtn.classList.toggle("on", on); saveBtn.innerHTML = icon("bookmark", "sm") + (on ? "Saved" : "Save"); AH.toast(on ? "Saved to your collection" : "Removed from saved", "check"); });
+      if (saveBtn) saveBtn.addEventListener("click", () => { const on = AH.toggleSave(it.id); saveBtn.classList.toggle("on", on); saveBtn.innerHTML = icon("bookmark", "sm") + (on ? "Saved" : "Save"); AH.toast(on ? "Saved to My Library" : "Removed from saved", "check"); });
       const shareBtn = scope.querySelector("[data-pshare]");
       if (shareBtn) shareBtn.addEventListener("click", () => sharePost(it));
       scope.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => { history.replaceState(history.state, "", "#/post/" + encodeURIComponent(b.dataset.goto)); V.postOverlay(b.dataset.goto); }));
@@ -539,7 +539,7 @@
         '<div class="top3-who"><a href="#/u/' + name + '">' + AH.avatarHTML(c.name) + "<b>" + esc(c.name) + "</b></a>" +
         (tags.length ? '<span class="spec-pill">' + esc(tags.join(" · ")) + "</span>" : "") + "</div>" +
         '<div class="lspot-metric">' + "<b>" + c.recreates.toLocaleString("en-US") + "</b>" + "<span>recreates</span></div>" +
-        '<div class="lspot-sub">' + AH.fmtNum(c.likes) + " likes · " + avgShort(c) + "</div>" +
+        '<div class="lspot-sub">' + AH.fmtNum(c.likes) + " likes, " + avgShort(c) + "</div>" +
         '<a class="lspot-cta" href="#/u/' + name + '" aria-label="View profile: ' + esc(c.name) + '">View profile ' + icon("chevronRight", "sm") + "</a></div>" +
         (lead ? (smp[1] ? '<span class="lsamples one">' + sampleInner(smp.slice(1), c.name) + "</span>" : "")
           : smp.length ? '<span class="lsamples' + (smp.length === 1 ? " single" : "") + '">' + sampleInner(smp, c.name) + "</span>" : "") +
@@ -552,7 +552,8 @@
       const line = !me ? "<b>You are not on the board yet</b><span>One post puts you in with " + table.length + " creators.</span>"
         : !next ? "<b>You lead the board</b><span>" + me.recreates.toLocaleString("en-US") + " recreates so far.</span>"
         : "<b>You are number " + me.rank + " of " + table.length + "</b><span>" + (next.recreates - me.recreates + 1).toLocaleString("en-US") + " more recreates to pass " + esc(next.name) + ".</span>";
-      return '<div class="you-row">' + AH.avatarHTML("You") + '<div class="you-t">' + line + '</div><span class="spec-pill">Demo data</span>' +
+      const streak = AH.streak();
+      return '<div class="you-row">' + AH.avatarHTML("You") + '<div class="you-t">' + line + "</div>" + (streak ? '<span class="spec-pill">' + streak + " day streak</span>" : "") + '<span class="spec-pill">Demo data</span>' +
         (me && next ? '<div class="you-bar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0.03, me.recreates / (next.recreates + 1)).toFixed(3) + ')"></i></div>' : "") +
         '<a class="btn sm" href="#/publish">' + icon("plus", "sm") + (me ? "Post again" : "Publish a post") + "</a></div>";
     }
@@ -573,8 +574,8 @@
       const isTool = s.isTool && toolNames.has(c.name);
       const whoHref = isTool && c.topToolId ? "#/t/" + encodeURIComponent(c.topToolId) : "#/u/" + encodeURIComponent(c.name);
       const sub = isTool
-        ? c.posts + " uses · " + AH.fmtNum(c.likes) + " likes · " + avgShort(c)
-        : AH.fmtNum(c.likes) + " likes · " + avgShort(c);
+        ? c.posts + " uses, " + AH.fmtNum(c.likes) + " likes, " + avgShort(c)
+        : AH.fmtNum(c.likes) + " likes, " + avgShort(c);
       const smp = sampleList(c.name, onPage);
       const builder = s.isTool && toolNames.has(c.name);
       const tags = specTags(c.name, range, builder);
@@ -617,17 +618,9 @@
     const toolTitle = (it) => (AH.tool(it.toolId) ? AH.tool(it.toolId).title : it.title);
 
     root.innerHTML =
-      '<div class="lead-head"><div><h1 class="display">Leaderboard</h1>' +
-      '<p class="lede">Discover real estate photographers and tool creators through real work. Weekly spotlight rotates every Sunday at 11:59 PM PT.</p></div>' +
-      '<div class="lead-cd"><b>Awards lock in</b>' + AH.cdHTML("week") + "</div></div>" +
-
-      '<p class="lead-rule">' + icon("info", "sm") +
-      "<span><b>Concept:</b> last week's #1 moves to Hall of Fame so new voices rotate in; top creators earn featured placement and platform credits.</span></p>" +
-
-      '<div class="lead-bar"><div class="seg" aria-label="Leaderboard range">' +
-      ["week", "month", "all"].map((r) => '<a href="' + tabHref(r) + '" class="' + (range === r ? "active" : "") + '"' + (range === r ? ' aria-current="true"' : "") + ">" + { week: "This week", month: "This month", all: "All time" }[r] + "</a>").join("") +
-      "</div></div>" +
-
+      '<div class="comm-head">' + switchHTML("leaders", "Leaderboard") + '<div class="seg" role="group" aria-label="Leaderboard range">' +
+      ["week", "month", "all"].map((r) => '<a href="' + tabHref(r) + '" class="' + (range === r ? "active" : "") + '"' + (range === r ? ' aria-current="true"' : "") + ">" + { week: "This week", month: "This month", all: "All time" }[r] + "</a>").join("") + "</div>" +
+      '<p class="comm-cd">Awards lock in <b>' + AH.cdHTML("week") + "</b></p></div>" +
       (top3.length ? '<h2 class="sr">Top three, ' + label.toLowerCase() + '</h2><div class="top3">' + top3.map(topCard).join("") + "</div>" : "") +
       youHTML() +
 
@@ -658,8 +651,8 @@
       '<section class="lead-panel"><h3>All-time records</h3><div class="sub">Hall of Fame moments across the whole feed</div><div class="rec-list">' +
       (rec.byLikes ? recRow("#/post/" + encodeURIComponent(rec.byLikes.id), "Most loved photo or video", toolTitle(rec.byLikes), esc(rec.byLikes.author) + " · " + AH.likesOf(rec.byLikes).toLocaleString("en-US") + " likes", AH.mediaThumb(rec.byLikes).src) : "") +
       (rec.byRating ? recRow("#/post/" + encodeURIComponent(rec.byRating.id), "Highest rated result", toolTitle(rec.byRating), esc(rec.byRating.author) + " · " + AH.ratingText(rec.byRating) + " stars", AH.mediaThumb(rec.byRating).src) : "") +
-      (rec.byShoot ? recRow("#/post/" + encodeURIComponent(rec.byShoot.id), "Most loved shoot", rec.byShoot.title, esc(rec.byShoot.author) + " · " + AH.likesOf(rec.byShoot).toLocaleString("en-US") + " likes · " + rec.byShoot.count + " photos", AH.mediaThumb(rec.byShoot).src) : "") +
-      (rec.topTool ? recRow("#/t/" + encodeURIComponent(rec.topTool.toolId), "Tool of all time", rec.topTool.tool.title, "by " + esc(rec.topTool.tool.creator) + " · " + rec.topTool.posts + " posts · " + rec.topTool.avg.toFixed(1) + " stars", rec.topTool.tool.poster || rec.topTool.tool.after) : "") +
+      (rec.byShoot ? recRow("#/post/" + encodeURIComponent(rec.byShoot.id), "Most loved shoot", rec.byShoot.title, esc(rec.byShoot.author) + ", " + AH.likesOf(rec.byShoot).toLocaleString("en-US") + " likes, " + rec.byShoot.count + " photos", AH.mediaThumb(rec.byShoot).src) : "") +
+      (rec.topTool ? recRow("#/t/" + encodeURIComponent(rec.topTool.toolId), "Tool of all time", rec.topTool.tool.title, "by " + esc(rec.topTool.tool.creator) + ", " + rec.topTool.posts + " posts, " + rec.topTool.avg.toFixed(1) + " stars", rec.topTool.tool.poster || rec.topTool.tool.after) : "") +
       "</div></section>" +
       "</div>";
 
@@ -702,19 +695,19 @@
       '<span class="ustat"><b>' + (sum.avg ? sum.avg.toFixed(1) : "-") + "</b>avg stars</span>" +
       "</div></div>" +
       '<div class="u-act">' +
-      (isYou ? '<a class="btn primary" href="#/publish">' + icon("plus", "sm") + "Publish</a>"
+      (isYou ? (items.length ? '<a class="btn white" href="#/publish">Publish your work</a>' : "")
         : '<button class="btn" type="button" id="inquireBtn">' + icon("arrowRight", "sm") + "Request a shoot (demo)</button>" +
-          '<button class="btn ' + (liked ? "white" : "") + '" type="button" id="followBtn">' + (liked ? "Following" : "Follow") + "</button>") +
+          '<button class="btn ' + (liked ? "" : "white") + '" type="button" id="followBtn">' + (liked ? "Following" : "Follow") + "</button>") +
       "</div></div>" +
       (items.length
         ? '<div class="fcols" id="fcols">' + items.map((it) => fcardHTML(it)).join("") + "</div>"
         : '<div class="empty"><h3>' + (isYou ? "You have not published yet" : "Nothing published yet") + "</h3><p>Try a tool with the example, then publish your result to the feed.</p>" +
-          (isYou ? '<a class="btn primary" href="#/publish">' + icon("plus", "sm") + "Publish your first result</a>" : "") + "</div>");
+          (isYou ? '<a class="btn white" href="#/publish">Publish your work</a>' : "") + "</div>");
 
     bindFeed(root);
     AH.hydrateLazy(root);
     const fb = root.querySelector("#followBtn");
-    if (fb) fb.addEventListener("click", () => { const on = AH.toggleFollow(name); fb.textContent = on ? "Following" : "Follow"; fb.classList.toggle("white", on); AH.toast(on ? "Following " + name : "Unfollowed " + name, "users"); });
+    if (fb) fb.addEventListener("click", () => { const on = AH.toggleFollow(name); fb.textContent = on ? "Following" : "Follow"; fb.classList.toggle("white", !on); AH.toast(on ? "Following " + name : "Unfollowed " + name, "users"); });
     const iq = root.querySelector("#inquireBtn");
     if (iq) iq.addEventListener("click", () => openInquiry(name));
   };
@@ -725,13 +718,13 @@
     const firstTool = q.tool && AH.tool(q.tool) ? q.tool : (Object.keys(AH.state.generates).pop() || "model-true");
     const st = { toolId: firstTool, kind: "", media: null, assets: null, name: "", title: "", busy: false };
     // coming from a tool page: the result is already attached
-    if (q.from === "result" && AH.draft && AH.draft.toolId === firstTool) Object.assign(st, { kind: AH.draft.kind, media: AH.draft.media, name: AH.draft.name, title: AH.draft.title || "" });
+    if (q.from === "result" && AH.draft && AH.draft.toolId === firstTool) Object.assign(st, { kind: AH.draft.kind, media: AH.draft.media, name: AH.draft.name, title: AH.draft.title || "", assets: AH.draft.assets || null });
     const ready = () => !!(st.media || st.assets);
     const clear = () => Object.assign(st, { kind: "", media: null, assets: null, name: "" });
 
     function buildPost() {
       const post = { kind: st.kind, toolId: st.toolId, title: st.title.trim() || "Untitled listing", media: st.media };
-      if (st.assets) Object.assign(post, { count: st.assets.length, assets: st.assets.map((f, i) => ({ id: "mine-" + i, kind: "photo", toolId: st.toolId, src: f.url, poster: f.url })) });
+      if (st.assets) Object.assign(post, { count: st.assets.length, assets: st.assets.map((f, i) => ({ id: "mine-" + i, kind: "photo", toolId: f.toolId || st.toolId, src: f.url, poster: f.url })) });
       return post;
     }
     function previewHTML() {
@@ -758,17 +751,19 @@
 
     function render() {
       const t = AH.tool(st.toolId), bonus = AH.challenge.has(t.id) && !AH.challenge.done();
+      // photos shared from a listing each keep the tool that made them
+      const own = st.assets && st.assets[0].toolId ? Array.from(new Set(st.assets.map((x) => AH.tool(x.toolId).title))) : null;
       root.innerHTML =
         '<h1 class="display">Publish to the Live Feed</h1>' +
         '<div class="pub-grid"><div class="card pub-card">' +
         '<div class="field"><span class="flabel">Your result</span><button class="drop" type="button" id="drop">' + icon(ready() ? "check" : "upload") +
-        "<b>" + (ready() ? esc(st.name) : "Add a photo or a video") + "</b><span>" + (ready() ? "Tap to use a different file" : "Pick several photos to post a whole shoot.") + "</span></button>" +
+        "<b>" + (ready() ? esc(st.name) : "Add a photo or a video") + "</b><span>" + (ready() ? "Use a different file" : "Pick several photos to post a whole shoot.") + "</span></button>" +
         (ready() ? "" : '<button class="linkish" type="button" id="useExample">Use the example result</button>') +
         '<input type="file" id="pubFile" hidden accept="image/*,video/*" multiple></div>' +
-        '<div class="field"><span class="flabel">Made with</span><button class="toolcard2" type="button" id="pickTool">' +
-        '<span class="tc-thumb"><img src="' + esc(t.poster || t.after || "") + '" alt=""></span><span><b>' + esc(t.title) + "</b><span>by " + esc(t.creator) + "</span></span>" + icon("chevronDown", "sm") + "</button></div>" +
+        '<div class="field"><span class="flabel">Made with</span>' + (own ? '<p class="pub-tools">' + esc(own.join(", ")) + "</p></div>" : '<button class="toolcard2" type="button" id="pickTool">' +
+        '<span class="tc-thumb"><img src="' + esc(t.poster || t.after || "") + '" alt=""></span><span><b>' + esc(t.title) + "</b><span>by " + esc(t.creator) + "</span></span>" + icon("chevronDown", "sm") + "</button></div>") +
         '<div class="field"><label class="flabel" for="pubTitle">Listing name</label><input class="inp" id="pubTitle" maxlength="48" placeholder="The Dune House" value="' + esc(st.title) + '"></div>' +
-        '<button class="btn primary big" type="button" id="publishBtn"' + (ready() ? "" : " disabled") + ">" + (ready() ? "Publish" : "Add a result first") + "</button>" +
+        '<button class="btn white big" type="button" id="publishBtn"' + (ready() ? "" : " disabled") + ">" + (ready() ? "Publish" : "Add a result first") + "</button>" +
         '<p class="pub-note">' + (bonus ? "Counts for tonight's challenge: +" + (25 + AH.challenge.xp) + " XP. " : "+25 XP. ") + "In this demo, posts are saved in your browser only.</p></div>" +
         '<div class="pub-preview" id="pubPreview" inert>' + previewHTML() + "</div></div>";
 
@@ -776,7 +771,7 @@
       drop().addEventListener("click", () => file.click());
       file.addEventListener("change", () => { if (file.files.length) take(Array.from(file.files)); });
       AH.dropZone(drop(), take);
-      root.querySelector("#pickTool").addEventListener("click", () => AH.openSheet({
+      if (!own) root.querySelector("#pickTool").addEventListener("click", () => AH.openSheet({
         title: "Pick a tool", searchable: "Search tools",
         options: AH.toolsList.map((x) => ({ label: x.title, sub: AH.KIND_SINGULAR[x.kind] + ", by " + x.creator, value: x.id, active: x.id === st.toolId })),
         // a result carried over from a tool belongs to that tool, an uploaded file does not
@@ -824,7 +819,7 @@
       '<div class="mo-bar"><i style="transform:scaleX(' + pct(xp) + ')"></i></div>' +
       (done.entered ? "<p>You are in tonight's challenge.</p>" : "") +
       (done.kept ? "" : "<p>Your browser could not store the file, so this post lasts until you close the tab.</p>") +
-      '<div class="mo-act"><button class="btn primary" type="button" data-see autofocus>See it in the feed</button><button class="btn" type="button" data-mshare>' + icon("share", "sm") + "Share</button></div>" +
+      '<div class="mo-act"><button class="btn white" type="button" data-see autofocus>See it in the feed</button><button class="btn" type="button" data-mshare>' + icon("share", "sm") + "Share</button></div>" +
       '<div class="toasts" role="status"></div>';
     document.body.appendChild(dlg);
     const leave = () => dlg.close();
@@ -858,7 +853,7 @@
       '<div class="notes">' +
       '<header class="notes-hero"><div><h1>From an Instagram tap to a finished listing</h1>' +
       '<p class="lede" style="font-size:16px">Tool pages that show what to upload, and a feed people come back to.</p>' +
-      '<div class="ncta"><a class="btn primary" href="#/t/' + few.id + '">Open Five Shot</a><a class="btn" href="#/feed">Open the feed</a></div></div>' +
+      '<div class="ncta"><a class="btn white" href="#/t/' + few.id + '">Open Five Shot</a><a class="btn" href="#/feed">Open the feed</a></div></div>' +
       '<figure><div class="nh-pic"><img src="' + dusk.after + '" alt="A house at dusk with its lights on"></div>' +
       '<figcaption>AutoHDR\'s code-to-house idea, now the loading state. <button class="linkish" type="button" id="replay">Play again</button></figcaption></figure></header>' +
       '<div class="credit"><div class="cid"><b>Chanwoo (Joshua) Kim</b><span class="ctitle">Product &amp; UX Designer &middot; M.A. Human Experience Design &amp; Interactions (CSULB)</span></div>' +
@@ -868,10 +863,10 @@
 
       '<section class="nsec"><h2>Why these decisions</h2>' +
       '<div class="ncols two">' +
-      why("Hero try-out + 5 looks", "Cold Instagram traffic hits a working Before/After result in one tap, no account wall.") +
-      why("240svh scroll wipe stage", "Same kit photo (14-001, 0px shift verified) shows Original to Model to Preset as you scroll. Includes Skip to tools, rAF fallback, and 3 static stills for reduced motion.") +
-      why("Compact 8 + 8 Create grid", "Replaced an 83-tool wall with 4:3 locked thumbnails, collapsed Filters, and hover drag sliders on 27 verified Before/After pairs.") +
-      why("2-1-3 Leaderboard + 4 Spotlight roles", "Visual podium ranks by Recreates (DOM order stays 1-2-3 for keyboards), while Rising Newcomer, Newcomer Pick, Top Tool Creator, and Featured Tool Creator keep new names visible and let clients browse real work.") +
+      why("One creation bar, four kinds of work", "Someone with 30 listing photos and someone who tapped an ad both start here. Add a photo and it is in the tool, with the price on the button and no account wall.") +
+      why("Fixes chain on one photo", "Brighten it, then turn it to dusk. Each result is a version of the same photo, and Before is always the photo as it was shot.") +
+      why("A whole listing in one batch", "Up to 50 photos take one look. The button shows the total, the batch stops at your balance, and everything downloads as one ZIP.") +
+      why("Leaderboard inside Feed", "The 2-1-3 podium ranks by Recreates and reads 1-2-3 by keyboard. Four spotlight roles keep newcomers and tool creators in view, and clients can browse real work.") +
       "</div></section>" +
 
       '<section class="nsec"><h2>Key trade-offs</h2>' +
@@ -902,6 +897,7 @@
       row("Rendering", "Short timer, browser preview", "Async queue with progress, retry and failed states") +
       row("Uploads", "Stay in this browser, unmoderated", "Moderated before they go public") +
       row("Leaderboard", "Scored in the browser", "Server-side scores, rate limits and fake-vote checks") +
+      row("Rewards", "Hall of Fame marks the all-time top 3", "Proposal: last week's number 1 moves to Hall of Fame, and top creators earn featured placement and credits") +
       "</tbody></table>" +
       '<p class="nfine">Sample data: three newcomer names, some ratings, feed dates. Recreates are estimated from sample likes and ratings. Plain HTML, CSS and JavaScript.</p></section>' +
       "</div>";

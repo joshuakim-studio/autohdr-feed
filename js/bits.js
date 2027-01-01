@@ -4,7 +4,7 @@
    It only draws and never reads pixels, so it also works when the page is opened from disk. */
 (function () {
   const AH = window.AH;
-  const INK = "#04070a", MINT = "rgba(48, 212, 241, 0.24)";
+  const INK = "#0f1113", MINT = "rgba(48, 212, 241, 0.24)";
   const WAVE = 620, FADE = 260, LEAD = 200; // ms: front crossing the frame, one cell resolving, bits of the new picture ahead of it
 
   AH.still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

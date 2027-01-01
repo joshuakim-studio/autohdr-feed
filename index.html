@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#04070a">
+  <meta name="theme-color" content="#0f1113">
   <title>AutoHDR · Edit your listing in seconds</title>
   <meta name="description" content="Upload property photos, apply a look, deliver ready-to-list edits.">
   <meta property="og:title" content="AutoHDR · Edit your listing in seconds">
@@ -13,31 +13,28 @@
   <link rel="icon" href="brand/autohdr.svg" type="image/svg+xml">
   <link rel="preload" href="brand/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/workspace.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <div class="bg-fx" aria-hidden="true">
-    <div class="bg-aurora"></div>
-    <div class="bg-grain"></div>
-  </div>
   <header class="hdr" id="hdr">
     <div class="hdr-in">
       <button class="hdr-back" id="hdrBack" type="button" aria-label="Back" hidden></button>
       <a class="brand" href="#/" aria-label="AutoHDR home">
-        <img src="brand/autohdr.svg" width="30" height="30" alt="">
+        <img src="brand/autohdr.svg" width="28" height="28" alt="">
         <span>AutoHDR</span>
       </a>
+      <button class="hdr-btn" id="hdrTask" type="button" aria-haspopup="dialog" aria-label="Choose another fix"><span></span><span data-ic="chevronDown"></span></button>
       <nav class="hdr-nav" aria-label="Primary">
         <a href="#/" data-nav="create">Create</a>
         <a href="#/library" data-nav="library">My Library</a>
         <a href="#/feed" data-nav="feed">Feed</a>
-        <a href="#/leaders" data-nav="leaders">Leaderboard</a>
       </nav>
       <div class="hdr-right">
-        <span class="pill streak" id="hdrStreak" title="Daily streak" hidden><span data-ic="flame"></span><b id="streakN">0</b></span>
-        <button class="pill credits" id="creditsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop" aria-label="Credits and account"><span data-ic="bolt"></span><b id="creditsN">42</b><span>credits</span></button>
-        <button class="btn white sm hdr-upload" id="hdrUpload" type="button" aria-label="Upload listing photos"><span class="ic" data-ic="plus"></span><span class="hdr-upload-txt">Upload</span></button>
-        <button class="avatar me" id="acctBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop" aria-label="Account menu">You</button>
+        <button class="pill credits" id="creditsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop"><span data-ic="bolt"></span><b id="creditsN">42</b><span class="long" aria-hidden="true">credits</span><span class="sr">credits, open account</span></button>
+        <button class="hdr-btn" id="hdrListing" type="button" aria-haspopup="dialog"><span data-ic="folder"></span><span>Listing</span></button>
+        <button class="btn sm hdr-upload" id="hdrUpload" type="button" aria-label="Upload listing photos"><span class="ic" data-ic="plus"></span><span class="hdr-upload-txt">Upload</span></button>
+        <button class="avatar me" id="acctBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop">You<span class="sr">, account menu</span></button>
         <div class="acct-pop" id="acctPop" hidden role="menu" aria-label="Account">
           <div class="ap-head">
             <span class="avatar me" aria-hidden="true">You</span>
@@ -45,6 +42,7 @@
           </div>
           <div class="ap-credits"><span>Credits remaining</span><b><span id="acctCredits">42</span> / 100</b></div>
           <div class="ap-bar" aria-hidden="true"><i id="acctBar" style="width:42%"></i></div>
+          <button class="btn sm ap-reset" id="acctReset" type="button" hidden>Reset demo credits</button>
           <div class="ap-sec">
             <span class="ap-label">Recent activity</span>
             <ul class="ap-list" id="acctActivity"></ul>
@@ -65,7 +63,6 @@
     <a href="#/" data-nav="create"><span class="ic" data-ic="grid"></span><em>Create</em></a>
     <a href="#/library" data-nav="library"><span class="ic" data-ic="folder"></span><em>My Library</em></a>
     <a href="#/feed" data-nav="feed"><span class="ic" data-ic="feed"></span><em>Feed</em></a>
-    <a href="#/leaders" data-nav="leaders"><span class="ic" data-ic="trophy"></span><em>Leaderboard</em></a>
   </nav>
 
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -78,7 +75,11 @@
   <script src="js/ui.js" defer></script>
   <script src="js/bits.js" defer></script>
   <script src="js/scene.js" defer></script>
+  <script src="js/groups.js" defer></script>
+  <script src="js/zip.js" defer></script>
   <script src="js/library.js" defer></script>
+  <script src="js/batch.js" defer></script>
+  <script src="js/workspace.js" defer></script>
   <script src="js/views-create.js" defer></script>
   <script src="js/views-social.js" defer></script>
   <script src="js/views-library.js" defer></script>

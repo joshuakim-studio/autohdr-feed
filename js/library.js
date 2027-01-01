@@ -1,217 +1,263 @@
-/* My Library store: listings, files, saved tools and uploads kept in localStorage. */
+/* My Library: credits, listings, and files with every version of each edit.
+   Facts live in localStorage (ah_library_v1). Pictures live in IndexedDB, one blob per version. */
 (function () {
   const AH = window.AH;
-  const KEY = "ah_library_v1";
-  const MAX_UPLOADS = 24;
+  const KEY = "ah_library_v1", CREDIT_KEY = "ah_credits_v1";
+  const LIMITS = { batch: 50, photos: 150 };
+  const FULL = "This browser holds 150 photos. Empty Trash or delete some to add more.";
+  const VOLATILE = "This browser is not saving files. Download before you close the tab.";
+  const say = (name) => window.dispatchEvent(new CustomEvent(name));
 
-  // Demo credit balance shown in the header pill and the account popover.
-  AH.credits = { balance: 42, total: 100 };
+  // ---------- demo credits ----------
+  const START = 42;
+  let left = START;
+  try { const n = JSON.parse(localStorage.getItem(CREDIT_KEY)); if (Number.isInteger(n) && n >= 0 && n <= 100) left = n; } catch (e) {}
+  const setLeft = (n) => { left = n; try { localStorage.setItem(CREDIT_KEY, String(n)); } catch (e) {} say("ah:state"); };
+  AH.credits = {
+    start: START, total: 100,
+    get balance() { return left; },
+    spend(n) { if (n > left) return false; if (n) setLeft(left - n); return true; },
+    reset() { setLeft(START); },
+  };
 
-  // The four preset looks offered in the batch upload modal. Each maps to a real tool in the kit,
-  // so Re-edit and Share to Feed open that tool, and the color preview follows its before and after.
-  AH.LOOKS = [
-    { key: "twilight-purple", name: "Twilight Purple", toolId: "model-twilight-purple", before: "assets/images/models/hover/example-0583.webp", after: "assets/images/models/hover/example-0582.webp", blurb: "Midnight skies for a dusk exterior" },
-    { key: "hdr-bright", name: "HDR Bright", toolId: "model-kasl", before: "assets/images/models/raw-to-edit-cards/kasl-card-before.jpg", after: "assets/images/models/raw-to-edit-cards/kasl-card-airy-after.jpg", blurb: "Bright, airy HDR with clean windows" },
-    { key: "sky-replace", name: "Sky Replace", toolId: "model-iris", before: "assets/photos/cover-522.webp", after: "assets/photos/cover-521.webp", blurb: "Blue sky over the roofline" },
-    { key: "virtual-stage", name: "Virtual Stage", toolId: "model-staging", before: "", after: "assets/images/listing/staging/modern-living-room.jpg", blurb: "Add modern furniture to an empty room" },
-  ];
-
-  // Raw example photos used by the "Use 3 sample photos" button in the upload modal.
-  const SAMPLE_RAW = [
+  // Unedited photos from the starter kit, for visitors without a camera card at hand.
+  AH.SAMPLE_RAW = [
     "assets/images/models/raw-to-edit-cards/kasl-card-before.jpg",
     "assets/images/models/hover/example-0589.webp",
     "assets/images/models/raw-to-edit-cards/example-0615.jpg",
   ];
-  AH.SAMPLE_RAW = SAMPLE_RAW;
 
   // Pre-seeded demo listings. Every one is tagged "Sample project" in the UI so nothing reads as real client work.
   const SEED_LISTINGS = [
-    { id: "seed-oakridge", name: "1240 Oakridge Dr", status: "Ready", sample: true, created: "2026-12-28T18:10:00Z" },
-    { id: "seed-coast", name: "418 Coast Hwy", status: "Ready", sample: true, created: "2026-12-29T17:35:00Z" },
-    { id: "seed-maple", name: "892 Maple Ct", status: "Draft", sample: true, created: "2026-12-30T16:20:00Z" },
+    { id: "seed-oakridge", name: "1240 Oakridge Dr", sample: true, created: "2026-12-28T18:10:00Z" },
+    { id: "seed-coast", name: "418 Coast Hwy", sample: true, created: "2026-12-29T17:35:00Z" },
+    { id: "seed-maple", name: "892 Maple Ct", sample: true, created: "2026-12-30T16:20:00Z" },
   ];
   const SEED_FILES = [
-    { id: "seed-f01", listingId: "seed-oakridge", name: "front-exterior.jpg", kind: "photo", toolId: "model-twilight-purple", look: "Twilight Purple", status: "Ready", created: "2026-12-28T18:12:00Z", before: "assets/images/models/hover/example-0583.webp", after: "assets/images/models/hover/example-0582.webp", sample: true },
-    { id: "seed-f02", listingId: "seed-oakridge", name: "rear-patio.jpg", kind: "photo", toolId: "model-kasl", look: "Kasl Airy", status: "Ready", created: "2026-12-28T18:13:00Z", before: "assets/images/models/raw-to-edit-cards/kasl-card-before.jpg", after: "assets/images/models/raw-to-edit-cards/kasl-card-airy-after.jpg", sample: true },
-    { id: "seed-f03", listingId: "seed-oakridge", name: "side-yard.jpg", kind: "photo", toolId: "model-grass", look: "Grass", status: "Ready", created: "2026-12-28T18:14:00Z", before: "assets/images/marketing/home/post-processing/grass-before.jpg", after: "assets/images/marketing/home/post-processing/grass-after.jpg", sample: true },
-    { id: "seed-f04", listingId: "seed-oakridge", name: "kitchen-island.jpg", kind: "photo", toolId: "model-autoremove", look: "AutoRemove", status: "Ready", created: "2026-12-28T18:15:00Z", before: "assets/images/listing/models/autoremove-before.jpg", after: "assets/images/listing/models/autoremove-after.jpg", sample: true },
-    { id: "seed-f05", listingId: "seed-coast", name: "living-room.jpg", kind: "photo", toolId: "model-re-paint", look: "Re-paint", status: "Ready", created: "2026-12-29T17:36:00Z", before: "assets/images/listing/models/repaint-before.jpg", after: "assets/images/listing/models/repaint-after.jpg", sample: true },
-    { id: "seed-f06", listingId: "seed-coast", name: "dining-nook.jpg", kind: "photo", toolId: "model-de-clutter", look: "De-clutter", status: "Ready", created: "2026-12-29T17:37:00Z", before: "assets/images/marketing/capabilities/auto-decluttering-before.jpg", after: "assets/images/marketing/capabilities/auto-decluttering-after.jpg", sample: true },
-    { id: "seed-f07", listingId: "seed-coast", name: "primary-suite.jpg", kind: "photo", toolId: "model-iris", look: "Iris With Clouds", status: "Ready", created: "2026-12-29T17:38:00Z", before: "assets/images/models/raw-to-edit-cards/example-0615.jpg", after: "assets/images/models/raw-to-edit-cards/example-0616.jpg", sample: true },
-    { id: "seed-f08", listingId: "seed-maple", name: "walkthrough.mp4", kind: "video", toolId: "clip-five-shot-sunlit-architecture-montage", look: "Video template", status: "Draft", created: "2026-12-30T16:21:00Z", poster: "assets/presets/clip-five-shot-sunlit-architecture-montage.jpg", src: "media/c03.mp4", dur: 4.04, sample: true },
-    { id: "seed-f09", listingId: "seed-maple", name: "pool-dusk.jpg", kind: "photo", toolId: "model-twilight-golden", look: "Twilight Golden", status: "Draft", created: "2026-12-30T16:22:00Z", before: "assets/images/models/hover/twilight_golden_hover_pair_before.webp", after: "assets/images/models/hover/twilight_golden_hover_pair_after.webp", sample: true },
+    { id: "seed-f01", listingId: "seed-oakridge", name: "front-exterior.jpg", kind: "photo", toolId: "model-twilight-purple", look: "Twilight Purple", created: "2026-12-28T18:12:00Z", before: "assets/images/models/hover/example-0583.webp", after: "assets/images/models/hover/example-0582.webp", sample: true },
+    { id: "seed-f02", listingId: "seed-oakridge", name: "rear-patio.jpg", kind: "photo", toolId: "model-kasl", look: "Kasl Airy", created: "2026-12-28T18:13:00Z", before: "assets/images/models/raw-to-edit-cards/kasl-card-before.jpg", after: "assets/images/models/raw-to-edit-cards/kasl-card-airy-after.jpg", sample: true },
+    { id: "seed-f03", listingId: "seed-oakridge", name: "side-yard.jpg", kind: "photo", toolId: "model-grass", look: "Grass", created: "2026-12-28T18:14:00Z", before: "assets/images/marketing/home/post-processing/grass-before.jpg", after: "assets/images/marketing/home/post-processing/grass-after.jpg", sample: true },
+    { id: "seed-f04", listingId: "seed-oakridge", name: "kitchen-island.jpg", kind: "photo", toolId: "model-autoremove", look: "AutoRemove", created: "2026-12-28T18:15:00Z", before: "assets/images/listing/models/autoremove-before.jpg", after: "assets/images/listing/models/autoremove-after.jpg", sample: true },
+    { id: "seed-f05", listingId: "seed-coast", name: "living-room.jpg", kind: "photo", toolId: "model-re-paint", look: "Re-paint", created: "2026-12-29T17:36:00Z", before: "assets/images/listing/models/repaint-before.jpg", after: "assets/images/listing/models/repaint-after.jpg", sample: true },
+    { id: "seed-f06", listingId: "seed-coast", name: "dining-nook.jpg", kind: "photo", toolId: "model-de-clutter", look: "De-clutter", created: "2026-12-29T17:37:00Z", before: "assets/images/marketing/capabilities/auto-decluttering-before.jpg", after: "assets/images/marketing/capabilities/auto-decluttering-after.jpg", sample: true },
+    { id: "seed-f07", listingId: "seed-coast", name: "primary-suite.jpg", kind: "photo", toolId: "model-iris", look: "Iris With Clouds", created: "2026-12-29T17:38:00Z", before: "assets/images/models/raw-to-edit-cards/example-0615.jpg", after: "assets/images/models/raw-to-edit-cards/example-0616.jpg", sample: true },
+    { id: "seed-f08", listingId: "seed-maple", name: "walkthrough.mp4", kind: "video", toolId: "clip-five-shot-sunlit-architecture-montage", look: "Five Shot", created: "2026-12-30T16:21:00Z", poster: "assets/presets/clip-five-shot-sunlit-architecture-montage.jpg", src: "media/c03.mp4", dur: 4.04, sample: true },
+    { id: "seed-f09", listingId: "seed-maple", name: "pool-dusk.jpg", kind: "photo", toolId: "model-twilight-golden", look: "Twilight Golden", created: "2026-12-30T16:22:00Z", before: "assets/images/models/hover/twilight_golden_hover_pair_before.webp", after: "assets/images/models/hover/twilight_golden_hover_pair_after.webp", sample: true },
   ];
 
   function seedActivity() {
     return [
-      { text: "Processed 4 photos · 1240 Oakridge Dr", at: "2026-12-28T18:15:00Z" },
-      { text: "Processed 3 photos · 418 Coast Hwy", at: "2026-12-29T17:38:00Z" },
-      { text: "Draft saved · 892 Maple Ct", at: "2026-12-30T16:22:00Z" },
+      { text: "Draft video in 892 Maple Ct", at: "2026-12-30T16:22:00Z" },
+      { text: "Edited 3 photos in 418 Coast Hwy", at: "2026-12-29T17:38:00Z" },
+      { text: "Edited 4 photos in 1240 Oakridge Dr", at: "2026-12-28T18:15:00Z" },
     ];
   }
 
-  function load() {
-    let raw = {};
-    try { raw = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { raw = {}; }
-    return {
-      uploads: Array.isArray(raw.uploads) ? raw.uploads : [],
-      files: Array.isArray(raw.files) ? raw.files : [],
-      removed: raw.removed && typeof raw.removed === "object" ? raw.removed : {},
-      moves: raw.moves && typeof raw.moves === "object" ? raw.moves : {},
-      savedTools: Array.isArray(raw.savedTools) ? raw.savedTools : [],
-      activity: Array.isArray(raw.activity) ? raw.activity : seedActivity(),
-    };
-  }
-  let db = load();
-
+  // ---------- facts ----------
+  // A photo keeps its original and a list of versions: { toolId, look, from, src? }. `from` is the version it was made
+  // from, 0 for the original. Records saved by earlier builds, and the samples, carry plain picture addresses.
+  const upgrade = (f) => {
+    if (f.versions) return f;
+    const { after, toolId, look, status, ...rest } = f;
+    return Object.assign(rest, f.kind === "video" ? { toolId, look, versions: [] } : { versions: after ? [{ toolId, look, from: 0, src: after }] : [] });
+  };
+  const SEEDS = SEED_FILES.map(upgrade);
+  const seedOf = (id) => SEEDS.find((f) => f.id === id);
+  const list = (v) => (Array.isArray(v) ? v : []), map = (v) => (v && typeof v === "object" ? v : {});
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
+  const db = {
+    uploads: list(raw.uploads), files: list(raw.files).map(upgrade), removed: map(raw.removed), moves: map(raw.moves),
+    savedTools: list(raw.savedTools), activity: Array.isArray(raw.activity) ? raw.activity : seedActivity(),
+  };
   function persist() {
-    for (let i = 0; i < 8; i++) {
-      try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
-      catch (e) {
-        // Quota is full: first drop stored before images from the oldest upload, then the upload itself.
-        const old = db.files.find((f) => !f.sample && f.before);
-        if (old) { old.before = ""; continue; }
-        const drop = db.files.find((f) => !f.sample);
-        if (drop) {
-          db.files = db.files.filter((x) => x !== drop);
-          if (!db.files.some((x) => x.listingId === drop.listingId) && !SEED_LISTINGS.some((l) => l.id === drop.listingId)) {
-            db.uploads = db.uploads.filter((l) => l.id !== drop.listingId);
-          }
-          continue;
-        }
-        break;
-      }
-    }
-    return false;
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { AH.lib.volatile = VOLATILE; }
+    say("ah:lib");
+  }
+  const newId = (prefix) => prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // ---------- pictures ----------
+  const mem = new Map(), urls = {}, key = (id, part) => "lib-" + id + "-" + part;
+  async function put(k, blob) {
+    if (urls[k]) delete urls[k]; // pictures already on screen keep the old address
+    try { await AH.idb("readwrite", (s) => s.put(blob, k)); mem.delete(k); }
+    catch (e) { mem.set(k, blob); AH.lib.volatile = VOLATILE; }
+  }
+  async function urlFor(k) {
+    if (urls[k]) return urls[k];
+    const blob = mem.get(k) || await AH.idb("readonly", (s) => s.get(k)).catch(() => null);
+    return blob ? urls[k] || (urls[k] = URL.createObjectURL(blob)) : "";
+  }
+  const blobOf = async (url) => (await fetch(url)).blob();
+  async function shrink(url, side) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("No picture"))), "image/jpeg", 0.8));
+  }
+  async function setThumb(id, url) {
+    const k = key(id, "t");
+    try { await put(k, await shrink(url, 360)); await urlFor(k); } catch (e) {}
   }
 
-  function newId(prefix) {
-    return prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  // ---------- views over the facts ----------
+  function view(f) {
+    const last = f.versions[f.versions.length - 1], seed = !!seedOf(f.id);
+    return Object.assign({}, f, {
+      sample: seed, versions: f.versions.slice(), listingId: (seed && db.moves[f.id]) || f.listingId || null,
+      toolId: last ? last.toolId : f.toolId || "", look: last ? last.look : f.look || "",
+    });
   }
-
-  function listingFiles(listingId) {
-    return AH.lib.files().filter((f) => f.listingId === listingId);
-  }
+  const inTrash = (f) => (seedOf(f.id) ? db.removed["file:" + f.id] && db.removed["file:" + f.id] !== "gone" : f.trashed);
+  const live = (f) => !inTrash(f) && db.removed["file:" + f.id] !== "gone";
+  const own = (id) => db.files.find((f) => f.id === id);
+  const note = (text) => { db.activity = [{ text, at: new Date().toISOString() }].concat(db.activity).slice(0, 8); };
+  const placeName = (id) => { const l = id && AH.lib.listing(id); return l ? " in " + l.name : ""; };
 
   AH.lib = {
-    LOOKS: AH.LOOKS,
-    SAMPLE_RAW: SAMPLE_RAW,
+    limits: LIMITS, volatile: "",
 
-    listings: function () {
-      const seed = SEED_LISTINGS.filter((l) => !db.removed["listing:" + l.id]).map((l) => Object.assign({}, l));
-      const mine = db.uploads.filter((l) => !db.removed["listing:" + l.id]).map((l) => {
-        const has = db.files.some((f) => f.listingId === l.id);
-        return { id: l.id, name: l.name, status: has ? "Ready" : "Draft", sample: false, created: l.created };
-      });
-      return mine.concat(seed);
+    listings() {
+      return db.uploads.map((l) => ({ id: l.id, name: l.name, created: l.created, sample: false }))
+        .concat(SEED_LISTINGS.filter((l) => !db.removed["listing:" + l.id]));
     },
-    listing: function (id) {
-      return AH.lib.listings().find((l) => l.id === id) || null;
-    },
-    files: function () {
-      const seed = SEED_FILES.filter((f) => !db.removed["file:" + f.id]).map((f) => Object.assign({}, f, { listingId: db.moves[f.id] || f.listingId }));
-      const mine = db.files.filter((f) => !db.removed["file:" + f.id]).map((f) => Object.assign({}, f));
-      return mine.concat(seed);
-    },
-    file: function (id) { return AH.lib.files().find((f) => f.id === id) || null; },
-    filesIn: listingFiles,
-    addListing: function (name) {
-      const l = { id: newId("l"), name: String(name || "Untitled listing").trim().slice(0, 60) || "Untitled listing", sample: false, created: new Date().toISOString() };
+    listing: (id) => AH.lib.listings().find((l) => l.id === id) || null,
+    addListing(name) {
+      const l = { id: newId("l"), name: String(name || "").trim().slice(0, 60) || "Untitled listing", created: new Date().toISOString() };
       db.uploads.unshift(l);
       persist();
-      return AH.lib.listing(l.id) || l;
+      return l;
     },
-    addFiles: function (listingId, records) {
-      const added = records.map((r, i) => Object.assign({ id: newId("f"), listingId, sample: false, status: "Ready", created: new Date(Date.now() + i).toISOString() }, r));
-      db.files = added.concat(db.files);
-      // Keep the newest MAX_UPLOADS uploaded files so the store stays small.
-      const mine = db.files.filter((f) => !f.sample);
-      if (mine.length > MAX_UPLOADS) {
-        const keep = mine.slice(0, MAX_UPLOADS);
-        const keepIds = new Set(keep.map((f) => f.id));
-        db.files = db.files.filter((f) => f.sample || keepIds.has(f.id));
-        db.uploads = db.uploads.filter((l) => db.files.some((f) => f.listingId === l.id));
-      }
+    files: () => db.files.concat(SEEDS).filter(live).map(view),
+    file: (id) => { const f = own(id) || seedOf(id); return f && live(f) ? view(f) : null; },
+    // in the order they were added, so a listing reads like the shoot
+    filesIn: (id) => { const all = AH.lib.files().filter((f) => f.listingId === id); return all.filter((f) => !f.sample).reverse().concat(all.filter((f) => f.sample)); },
+    trash: () => db.files.concat(SEEDS).filter(inTrash).map(view),
+    room: () => LIMITS.photos - db.files.length,
+
+    // ---------- pictures ----------
+    url(f, n) { // 0 is the original
+      const v = n && f.versions[n - 1];
+      if (n ? v && v.src : f.before != null) return Promise.resolve(n ? v.src : f.before);
+      return urlFor(key(f.id, n ? "v" + n : "o"));
+    },
+    latest: (f) => AH.lib.url(f, f.versions.length),
+    thumb(f) {
+      const v = f.versions[f.versions.length - 1];
+      return urls[key(f.id, "t")] || (v && v.src) || f.before || f.poster || "";
+    },
+    async addPhoto({ name, url, listingId }) {
+      if (AH.lib.room() < 1) throw Object.assign(new Error(FULL), { full: true });
+      const f = { id: newId("f"), listingId: listingId || null, name: name || "photo.jpg", kind: "photo", created: new Date().toISOString(), versions: [] };
+      await put(key(f.id, "o"), await blobOf(url));
+      await setThumb(f.id, url);
+      db.files.unshift(f);
       persist();
-      return added;
+      return view(f);
     },
-    persist: persist,
-    moveFile: function (fileId, listingId) {
-      if (!listingId || !AH.lib.listing(listingId)) return false;
-      if (SEED_FILES.some((f) => f.id === fileId)) db.moves[fileId] = listingId;
-      else { const f = db.files.find((x) => x.id === fileId); if (f) f.listingId = listingId; }
+    async addVersion(id, { toolId, look, from, url }) {
+      const f = own(id), n = f.versions.length + 1;
+      await put(key(id, "v" + n), await blobOf(url));
+      await setThumb(id, url);
+      f.versions.push({ toolId, look, from: from || 0 });
+      persist();
+      return view(f);
+    },
+    async setVersion(id, n, { look, url }) {
+      const f = own(id), v = f.versions[n - 1];
+      await put(key(id, "v" + n), await blobOf(url));
+      if (n === f.versions.length) await setThumb(id, url);
+      v.look = look; delete v.src;
+      persist();
+      return view(f);
+    },
+    // The samples never change. Editing one starts a copy in the same listing.
+    adopt(id) {
+      const f = AH.lib.file(id);
+      if (!f || !f.sample) return f;
+      if (AH.lib.room() < 1) throw Object.assign(new Error(FULL), { full: true });
+      const copy = { id: newId("f"), listingId: f.listingId, name: f.name.replace(/(\.\w+)$/, "-2$1"), kind: "photo", created: new Date().toISOString(), before: f.before, versions: f.versions.map((v) => Object.assign({}, v)) };
+      db.files.unshift(copy);
+      persist();
+      return view(copy);
+    },
+    // A video keeps the files it was made from, and is rebuilt from them.
+    async addVideo({ id, toolId, look, name, inputs }) {
+      let f = id && own(id);
+      if (!f && AH.lib.room() < 1) throw Object.assign(new Error(FULL), { full: true });
+      const kept = [], vid = f ? f.id : newId("f");
+      for (let i = 0; i < inputs.length; i++) {
+        const x = inputs[i];
+        if (!x) { kept.push(null); continue; }
+        const rec = { kind: x.kind, name: x.name, dur: x.dur || 0 };
+        if (/^(blob|data):/.test(x.url)) await put(key(vid, "i" + i), await blobOf(x.url)); else rec.src = x.url;
+        if (x.poster) await put(key(vid, "p" + i), await blobOf(x.poster));
+        kept.push(rec);
+      }
+      const face = inputs.find((x) => x && (x.kind === "photo" || x.poster));
+      if (face) await setThumb(vid, face.poster || face.url);
+      if (!f) { f = { id: vid, listingId: null, name, kind: "video", created: new Date().toISOString(), versions: [] }; db.files.unshift(f); }
+      Object.assign(f, { toolId, look, inputs: kept });
+      persist();
+      return view(f);
+    },
+    videoInputs: (f) => Promise.all((f.inputs || []).map(async (x, i) => x && Object.assign({}, x, { url: x.src || await urlFor(key(f.id, "i" + i)), poster: x.kind === "video" ? await urlFor(key(f.id, "p" + i)) : "" }))),
+
+    // ---------- filing ----------
+    moveFile(id, listingId) {
+      if (!AH.lib.listing(listingId)) return false;
+      if (seedOf(id)) db.moves[id] = listingId; else if (own(id)) own(id).listingId = listingId; else return false;
       persist();
       return true;
     },
-    deleteFile: function (fileId) {
-      const f = AH.lib.file(fileId);
-      if (!f) return null;
-      if (SEED_FILES.some((x) => x.id === fileId)) {
-        db.removed["file:" + fileId] = 1;
-        persist();
-        return { id: fileId, seed: true };
-      }
-      const kept = db.files.find((x) => x.id === fileId) || null;
-      db.files = db.files.filter((x) => x.id !== fileId);
-      persist();
-      return { id: fileId, seed: false, file: kept };
-    },
-    restoreFile: function (tok) {
-      if (!tok) return;
-      if (tok.seed) delete db.removed["file:" + tok.id];
-      else if (tok.file) { if (!db.files.some((x) => x.id === tok.file.id)) db.files.unshift(tok.file); }
+    deleteFile(id) { // to Trash
+      if (seedOf(id)) db.removed["file:" + id] = new Date().toISOString();
+      else if (own(id)) own(id).trashed = new Date().toISOString();
       persist();
     },
-    savedTools: function () { return db.savedTools.slice(); },
-    isSavedTool: function (id) { return db.savedTools.indexOf(id) >= 0; },
-    toggleSavedTool: function (id) {
-      const i = db.savedTools.indexOf(id);
-      if (i >= 0) { db.savedTools.splice(i, 1); persist(); return false; }
-      db.savedTools.unshift(id);
-      const t = AH.tool(id);
-      AH.lib.addActivity("Saved " + (t ? t.title : "tool") + " to My Library");
+    restoreFile(id) {
+      if (seedOf(id)) delete db.removed["file:" + id]; else if (own(id)) delete own(id).trashed;
       persist();
-      return true;
     },
-    activity: function () { return db.activity.slice(); },
-    addActivity: function (text) {
-      db.activity.unshift({ text: String(text), at: new Date().toISOString() });
-      db.activity = db.activity.slice(0, 8);
+    async emptyTrash() {
+      const gone = db.files.filter((f) => f.trashed);
+      db.files = db.files.filter((f) => !f.trashed);
+      SEEDS.filter(inTrash).forEach((f) => { db.removed["file:" + f.id] = "gone"; });
+      persist();
+      const keys = gone.flatMap((f) => ["o", "t"].concat(f.versions.map((_, i) => "v" + (i + 1)), (f.inputs || []).flatMap((_, i) => ["i" + i, "p" + i])).map((part) => key(f.id, part)));
+      keys.forEach((k) => { mem.delete(k); if (urls[k]) URL.revokeObjectURL(urls[k]); delete urls[k]; });
+      if (keys.length) await AH.idb("readwrite", (s) => { let rq; keys.forEach((k) => { rq = s.delete(k); }); return rq; }).catch(() => {});
     },
-    ago: function (iso) {
-      const t = new Date(iso).getTime();
+
+    savedTools: () => db.savedTools.filter(AH.tool),
+    isSavedTool: (id) => db.savedTools.includes(id),
+    toggleSavedTool(id) {
+      const on = !db.savedTools.includes(id);
+      db.savedTools = on ? [id].concat(db.savedTools) : db.savedTools.filter((x) => x !== id);
+      if (on) note("Saved " + AH.tool(id).title);
+      persist();
+      return on;
+    },
+    activity: () => db.activity.slice(),
+    addActivity(text, listingId) { note(text + placeName(listingId)); persist(); },
+    ago(iso) {
+      const t = new Date(iso).getTime(), m = Math.floor((Date.now() - t) / 60000);
       if (!t) return "";
-      const d = Date.now() - t;
-      if (d < 60000) return "Just now";
-      const m = Math.floor(d / 60000);
+      if (m < 1) return "Just now";
       if (m < 60) return m + "m ago";
-      const h = Math.floor(m / 60);
-      if (h < 24) return h + "h ago";
-      const days = Math.floor(h / 24);
-      if (days < 7) return days + "d ago";
+      if (m < 1440) return Math.floor(m / 60) + "h ago";
+      if (m < 10080) return Math.floor(m / 1440) + "d ago";
       return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     },
-    // Read any image blob URL or path and return a small JPEG data URL that fits localStorage.
-    toDataUrl: function (src, maxSide, quality) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-          try {
-            const w = img.naturalWidth || 1, h = img.naturalHeight || 1;
-            const k = Math.min(1, (maxSide || 640) / Math.max(w, h));
-            const c = document.createElement("canvas");
-            c.width = Math.max(1, Math.round(w * k));
-            c.height = Math.max(1, Math.round(h * k));
-            const g = c.getContext("2d");
-            g.fillStyle = "#0a1016";
-            g.fillRect(0, 0, c.width, c.height);
-            g.drawImage(img, 0, 0, c.width, c.height);
-            resolve(c.toDataURL("image/jpeg", quality || 0.72));
-          } catch (e) { reject(e); }
-        };
-        img.onerror = () => reject(new Error("Could not read that image."));
-        img.src = src;
-      });
-    },
   };
+
+  // Small pictures are ready before the first screen draws, unless the browser is slow to open its storage.
+  const wanted = db.files.map((f) => key(f.id, "t"));
+  if (wanted.length) {
+    const thumbs = AH.idb("readonly", (s) => { let rq; wanted.forEach((k) => { rq = s.get(k); const r = rq; r.addEventListener("success", () => { if (r.result) urls[k] = URL.createObjectURL(r.result); }); }); return rq; }).catch(() => {});
+    AH.ready = Promise.all([AH.ready, Promise.race([thumbs, new Promise((r) => setTimeout(r, 2500))])]);
+  }
 })();
