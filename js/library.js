@@ -80,12 +80,12 @@
   const mem = new Map(), urls = {}, key = (id, part) => "lib-" + id + "-" + part;
   async function put(k, blob) {
     if (urls[k]) delete urls[k]; // pictures already on screen keep the old address
-    try { await AH.idb("readwrite", (s) => s.put(blob, k)); mem.delete(k); }
+    try { const v = await AH.pack(blob); await AH.idb("readwrite", (s) => s.put(v, k)); mem.delete(k); }
     catch (e) { mem.set(k, blob); AH.lib.volatile = VOLATILE; }
   }
   async function urlFor(k) {
     if (urls[k]) return urls[k];
-    const blob = mem.get(k) || await AH.idb("readonly", (s) => s.get(k)).catch(() => null);
+    const blob = mem.get(k) || AH.unpack(await AH.idb("readonly", (s) => s.get(k)).catch(() => null));
     return blob ? urls[k] || (urls[k] = URL.createObjectURL(blob)) : "";
   }
   const blobOf = async (url) => (await fetch(url)).blob();
@@ -257,7 +257,7 @@
   // Small pictures are ready before the first screen draws, unless the browser is slow to open its storage.
   const wanted = db.files.map((f) => key(f.id, "t"));
   if (wanted.length) {
-    const thumbs = AH.idb("readonly", (s) => { let rq; wanted.forEach((k) => { rq = s.get(k); const r = rq; r.addEventListener("success", () => { if (r.result) urls[k] = URL.createObjectURL(r.result); }); }); return rq; }).catch(() => {});
+    const thumbs = AH.idb("readonly", (s) => { let rq; wanted.forEach((k) => { rq = s.get(k); const r = rq; r.addEventListener("success", () => { const b = AH.unpack(r.result); if (b) urls[k] = URL.createObjectURL(b); }); }); return rq; }).catch(() => {});
     AH.ready = Promise.all([AH.ready, Promise.race([thumbs, new Promise((r) => setTimeout(r, 2500))])]);
   }
 })();

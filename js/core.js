@@ -91,6 +91,9 @@
     });
   }
   AH.idb = idb;
+  // Safari refuses blobs in private windows, so files are stored as bytes plus a type. Older saves are plain blobs.
+  AH.pack = async (blob) => ({ data: await blob.arrayBuffer(), type: blob.type });
+  AH.unpack = (v) => (!v || v instanceof Blob ? v || null : new Blob([v.data], { type: v.type }));
   function refreshMine() {
     mine = state.myPosts.map((p) => {
       let missing = false;
@@ -106,7 +109,7 @@
     const keys = Array.from(new Set(JSON.stringify(state.myPosts).match(/idb:[\w-]+/g) || [])).map((k) => k.slice(4));
     if (!keys.length) { refreshMine(); return Promise.resolve(); }
     const load = Promise.all(keys.map((k) => idb("readonly", (s) => s.get(k))
-      .then((b) => { if (b) fileUrls[k] = URL.createObjectURL(b); }).catch(() => {})));
+      .then((v) => { const b = AH.unpack(v); if (b) fileUrls[k] = URL.createObjectURL(b); }).catch(() => {})));
     return Promise.race([load, new Promise((r) => setTimeout(r, 2500))]).then(refreshMine);
   })();
   async function storeFiles(post) {
@@ -118,7 +121,7 @@
       const key = post.id + "-" + n++;
       ref[url] = "idb:" + key;
       fileUrls[key] = url;
-      try { const blob = await (await fetch(url)).blob(); await idb("readwrite", (s) => s.put(blob, key)); }
+      try { const v = await AH.pack(await (await fetch(url)).blob()); await idb("readwrite", (s) => s.put(v, key)); }
       catch (e) { kept = false; }
     }
     return { kept, saved: JSON.parse(JSON.stringify(post), (k, v) => (typeof v === "string" && ref[v]) || v) };
