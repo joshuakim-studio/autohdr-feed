@@ -134,6 +134,7 @@
     const list = { kind: KINDS.some(([k]) => k === q.kind) ? q.kind : "", tag: q.tag || "", q: q.q || "", sort: SORTS.some(([k]) => k === q.sort) ? q.sort : "top" };
 
     root.innerHTML = '<section class="hero" id="hero"><div class="hero-frame" id="heroFrame"></div>' +
+      '<div class="dropveil" id="dropVeil" hidden aria-hidden="true"><div><span class="ic" data-ic="upload"></span><b>Drop photos to start</b></div></div>' +
       '<div class="hero-in"><h1 id="homeTitle"></h1><div class="cbar" id="createBar">' +
       '<div class="cb-modes" role="group" aria-label="What to make">' + AH.MODES.map((m) => '<button type="button" data-mode="' + m.id + '"><span class="long">' + esc(m.label) + '</span><span class="short">' + esc(m.short) + "</span></button>").join("") + "</div>" +
       '<div class="cb-body" id="cbBody"></div></div></div></section>' +
@@ -255,10 +256,21 @@
     });
 
     // ---------- events ----------
+    function firstCatalogModel() {
+      const cards = Array.from(catalog.querySelectorAll("#toolGrid .tcard"));
+      const card = cards.find((c) => { const t = AH.tool(c.dataset.tool); return t && !AH.isVideo(t) && (t.kind === "models" || t.kind === "photo"); });
+      return card ? AH.tool(card.dataset.tool) : null;
+    }
     function bring(files) {
-      if (files.length > 1 && mode !== "listing") { setMode("listing"); AH.setHash("#/?mode=listing"); }
       if (mode === "listing") return form.add(files);
-      const tool = mode === "photo" ? leadOf(picked.photo) : AH.tool("model-iris");
+      if (mode === "photo") {
+        if (files.length > 1) { setMode("listing"); AH.setHash("#/?mode=listing"); return form.add(files); }
+        const tool = leadOf(picked.photo);
+        AH.handoff = { toolId: tool.id, files };
+        location.hash = AH.toolHref(tool.id);
+        return;
+      }
+      const tool = mode === "video" ? leadOf(picked.video) : firstCatalogModel() || AH.tool("model-iris");
       AH.handoff = { toolId: tool.id, files };
       location.hash = AH.toolHref(tool.id);
     }
@@ -269,7 +281,31 @@
       else if (b.dataset.task) { picked[mode] = b.dataset.task; drawTask(); }
       else if (b.matches("[data-primary]") && mode === "photo") AH.pickFiles("image/*", true, bring);
     });
-    AH.dropZone(frame, bring);
+
+    // Drop photos anywhere on the Create home. The veil names the tab the drop lands in.
+    const veil = root.querySelector("#dropVeil"), veilText = veil.querySelector("b");
+    const ac = new AbortController(), sig = { signal: ac.signal };
+    let depth = 0;
+    const hasFiles = (e) => { const d = e.dataTransfer; return !!d && (Array.from(d.types || []).includes("Files") || (d.files && d.files.length > 0) || Array.from(d.items || []).some((it) => it.kind === "file")); };
+    const blocked = (e) => !hero.isConnected || document.querySelector("dialog[open]") || !!(e.target && e.target.closest && e.target.closest(".bform"));
+    function showDrop(on) {
+      hero.classList.toggle("over", on);
+      veil.hidden = !on;
+      if (on) veilText.textContent = mode === "listing" ? "Drop to add to Full Listing" : "Drop photos to start";
+    }
+    function dropped(list) {
+      const files = Array.from(list || []);
+      if (!files.length) return;
+      const images = files.filter((f) => /^image\//.test(f.type));
+      const skipped = files.length - images.length;
+      if (!images.length) { AH.toast(mode === "listing" ? "Full Listing takes photos only." : "Only photos can be dropped here.", "info"); return; }
+      if (skipped) AH.toast(skipped + (skipped === 1 ? " file was left out. Photos only." : " files were left out. Photos only."), "info");
+      bring(images);
+    }
+    document.addEventListener("dragenter", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); depth++; showDrop(true); }, sig);
+    document.addEventListener("dragover", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (!depth) { depth = 1; showDrop(true); } }, sig);
+    document.addEventListener("dragleave", (e) => { if (blocked(e) || !hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) showDrop(false); }, sig);
+    document.addEventListener("drop", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); depth = 0; showDrop(false); dropped(e.dataTransfer.files); }, sig);
     setMode(mode);
 
     // with a mouse, the line between before and after follows the pointer across the photo
@@ -291,7 +327,7 @@
 
     AH.hydrateLazy(below);
     AH.bindFeed(below);
-    leaveHome = () => { leaveHome = null; const v = frame.querySelector("video"); if (v) v.pause(); };
+    leaveHome = () => { leaveHome = null; ac.abort(); const v = frame.querySelector("video"); if (v) v.pause(); };
   };
 
   function belowHTML() {
