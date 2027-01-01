@@ -17,7 +17,7 @@
     '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
-    '<span class="flinks"><a href="#/">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
+    '<span class="flinks"><a href="#/" aria-label="Back to the overview hub">← Hub</a><a href="#/create">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
 
   function setActiveNav(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -35,14 +35,25 @@
   }
 
   function renderMain(hash) {
-    const seg = hash.slice(1).split("?")[0].split("/").filter(Boolean);
+    const raw = hash.slice(1);
+    const qi = raw.indexOf("?");
+    const pathPart = qi >= 0 ? raw.slice(0, qi) : raw;
+    const query = qi >= 0 ? raw.slice(qi + 1) : "";
+    const seg = pathPart.split("/").filter(Boolean);
     const path = seg[0] || "";
+    // The bare root URL is the Submission Hub. A query on the root and #/create both open Create.
+    const isHub = path === "" && !query;
+    document.body.classList.toggle("is-hub", isHub);
     document.body.classList.toggle("is-tool", path === "t");
-    document.body.classList.toggle("is-home", !["t", "feed", "leaders", "notes", "publish", "u"].includes(path));
+    document.body.classList.toggle("is-home", !isHub && !["t", "feed", "leaders", "notes", "publish", "u"].includes(path));
     document.body.classList.remove("is-post");
     AH.postOrder = null;
     let title = "AutoHDR · Create";
-    if (path === "t" && seg[1]) {
+    if (isHub) {
+      title = "AutoHDR redesign · Chanwoo (Joshua) Kim";
+      V.hub(root);
+      setActiveNav("");
+    } else if (path === "t" && seg[1]) {
       const t = AH.tool(decodeURIComponent(seg[1]));
       title = (t ? t.title : "Tool") + " · AutoHDR";
       V.tool(root, { id: decodeURIComponent(seg[1]) });
@@ -68,11 +79,11 @@
       V.creator(root, { name: seg[1] });
       setActiveNav("feed");
     } else {
-      if (path && path !== "") { /* unknown route: fall through to home */ }
+      // #/create, a filtered root link (#/?kind=...) and unknown routes all render Create.
       V.home(root);
       setActiveNav("create");
     }
-    if (!root.querySelector(".foot")) root.insertAdjacentHTML("beforeend", FOOTER);
+    if (!isHub && !root.querySelector(".foot")) root.insertAdjacentHTML("beforeend", FOOTER);
     AH.hydrateIcons(root);
     AH.hydrateLazy(root);
     currentViewHash = hash;
@@ -133,7 +144,7 @@
       }
     }
     renderMain(h);
-    const list = /^#\/\?/.test(h) && root.querySelector(".browse");
+    const list = /^#\/(\?|create\?)/.test(h) && root.querySelector(".browse");
     if (!list) window.scrollTo({ top: 0, behavior: "instant" });
     else { // a filtered list opens at the list, and stays put when it is already in view
       const y = list.getBoundingClientRect().top;

@@ -123,8 +123,8 @@
       '<div class="hero-copy"><p class="hero-eyebrow">Free demo · No account needed</p>' +
       '<h1>Make every listing look <em>unreal.</em></h1>' +
       '<p class="lede">Pick a look below, drag the line to compare, or drop your own photo.</p></div>' +
-      '<div class="hero-cta"><button class="btn primary" type="button" id="tryPhoto">' + icon("upload", "sm") + 'Try your photo</button>' +
-      '<a class="btn" href="#/?sort=top" data-tools>Browse ' + AH.toolsList.length + ' tools</a>' +
+      '<div class="hero-cta"><a class="btn white" href="#/t/clip-five-shot-sunlit-architecture-montage">Open Five Shot' + icon("arrowRight", "sm") + '</a>' +
+      '<button class="btn" type="button" id="tryPhoto">' + icon("upload", "sm") + 'Upload photo</button>' +
       '<input type="file" id="tryFile" accept="image/*" hidden></div>' +
       '<div class="hero-tray"><span class="hero-dock-label" id="tryLooksLabel">Tap a look to preview</span>' +
       '<div class="hero-looks" role="group" aria-labelledby="tryLooksLabel">' +
@@ -392,7 +392,7 @@
   V.tool = function (root, params) {
     const tool = AH.tool(params.id);
     if (!tool) {
-      root.innerHTML = '<div class="empty"><h1>Tool not found</h1><p>This link may have moved.</p><a class="btn" href="#/">Browse all tools</a></div>';
+      root.innerHTML = '<div class="empty"><h1>Tool not found</h1><p>This link may have moved.</p><a class="btn" href="#/create">Browse all tools</a></div>';
       return;
     }
     const q = AH.query();
