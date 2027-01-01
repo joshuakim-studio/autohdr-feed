@@ -253,21 +253,30 @@
     '<button class="ptile" type="button" data-' + attr + '="' + esc(t.id) + '" aria-pressed="' + !!t.active + '"><img src="' + esc(t.img) + '" alt="" loading="lazy"><span><b>' + esc(t.label) + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "") + "</span></button>").join("");
   AH.toolTile = (tool, active) => ({ id: tool.id, label: tool.title, sub: AH.priceText(tool), img: AH.toolThumb(tool), active });
 
-  // A resting upload dropzone: one strip that says drag & drop and click to upload before any drag starts.
-  // Pressing it opens the file picker. Views handle [data-dropopen] so the click opens one picker only.
+  // The upload strip on Create: one button that takes a drop or a press, and says how much its tab takes.
+  // Views handle [data-dropopen], so a press opens one picker only.
   const DROP_COPY = {
-    photo: ["Drag &amp; drop photos,", "or click to upload", "Drop or tap to upload"],
-    listing: ["Drag &amp; drop listing photos,", "or click to upload", "Drop or tap to add photos"],
-    video: ["Drag &amp; drop video shots,", "or click to upload", "Drop or tap to upload shots"],
-    all: ["Drag &amp; drop photos,", "or click to upload", "Drop or tap to upload"],
+    photo: () => ({ what: "photos", tap: "Upload photos", hint: ["1 photo or a whole listing", ""] }),
+    listing: () => ({ what: "listing photos", tap: "Upload listing photos", hint: ["Up to " + AH.lib.limits.batch + " photos", "Up to " + AH.lib.limits.batch] }),
+    more: () => ({ tap: "Add more photos" }),
+    video: () => ({ what: "photos", tap: "Upload photos" }),
+    clip: () => ({ what: "a video clip", tap: "Upload a video clip" }),
+    all: (tool) => ({ what: "a photo", tap: "Upload a photo", hint: ["1 photo, opens in " + tool, "Opens in " + tool] }),
   };
-  AH.dropzoneHTML = function (kind) {
-    const c = DROP_COPY[kind] || DROP_COPY.photo;
-    return '<button type="button" class="cb-drop" data-dropopen>' +
-      '<span class="cb-drop-ic" aria-hidden="true">' + AH.icon("upload") + "</span>" +
-      '<span class="cb-drop-text"><span class="cb-drop-wide"><b>' + c[0] + "</b> " + c[1] + '</span><span class="cb-drop-narrow"><b>' + c[2] + "</b></span></span>" +
-      '<span class="cb-drop-cta"><span class="cb-drop-wide">Upload photos</span><span class="cb-drop-narrow">Upload</span></span>' +
-      "</button>";
+  // A wide screen can be dropped on; a narrow one gets the short words.
+  const both = (wide, narrow) => (wide === narrow ? wide : '<span class="cb-drop-wide">' + wide + '</span><span class="cb-drop-narrow">' + narrow + "</span>");
+  function dropInner(kind, tool) {
+    const c = DROP_COPY[kind](esc(tool || "")), tap = "<u>" + c.tap + "</u>", h = c.hint;
+    return '<span class="cb-drop-ic" aria-hidden="true">' + AH.icon("upload") + "</span>" +
+      '<span class="cb-drop-text">' + both(c.what ? "<b>Drag &amp; drop " + c.what + ",</b> or <u>click to upload</u>" : tap, tap) + "</span>" +
+      (h ? '<span class="cb-drop-hint">' + both(h[0], h[1]) + "</span>" : "");
+  }
+  AH.dropzoneHTML = (kind, tool) => '<button type="button" class="cb-drop" data-dropopen data-kind="' + kind + '">' + dropInner(kind, tool) + "</button>";
+  // Changes the words in place, so the strip keeps focus.
+  AH.setDropzone = function (el, kind, tool) {
+    if (!tool && el.dataset.kind === kind) return;
+    el.dataset.kind = kind;
+    el.innerHTML = dropInner(kind, tool);
   };
 
   // Opens the file picker. Call it straight from a press, or the browser refuses.

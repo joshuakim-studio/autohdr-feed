@@ -71,7 +71,7 @@
       (o.drop ? AH.dropzoneHTML("listing") : "") +
       '<p class="bf-note" role="status"></p>';
     const $ = (s) => el.querySelector(s);
-    const tiles = $(".tilerow"), name = $("input"), picked = $(".bf-picked"), go = $("[data-primary]"), second = $("[data-second]"), noteEl = $(".bf-note");
+    const tiles = $(".tilerow"), name = $("input"), picked = $(".bf-picked"), go = $("[data-primary]"), second = $("[data-second]"), noteEl = $(".bf-note"), strip = $(".cb-drop");
     const here = () => el.isConnected;
     let tilesFor = "";
 
@@ -94,6 +94,7 @@
       go.hidden = !!(o.drop && !n && !draft.busy);
       second.hidden = !!draft.busy || !!(o.drop && n);
       second.textContent = n ? "Add more" : "Use 3 sample photos";
+      if (strip) AH.setDropzone(strip, n ? "more" : "listing");
       noteEl.innerHTML = esc([draft.note, n ? plan.note : "", AH.lib.volatile].filter(Boolean).join(" ") || (n ? DEMO : "")) + (n && plan.alt ? ' <button class="linkish" type="button" data-alt>' + esc(plan.alt.label) + "</button>" : "");
       el.classList.toggle("filled", n > 0);
       if (o.onChange) o.onChange(draft);
@@ -155,7 +156,7 @@
       const b = e.target.closest("button");
       if (!b || draft.busy) return;
       if (b.dataset.look) { setLook(b.dataset.look); tiles.querySelector('[data-look="' + b.dataset.look + '"]').focus(); }
-      else if (b.dataset.drop) { URL.revokeObjectURL(draft.photos.splice(Number(b.dataset.drop), 1)[0].url); draft.note = ""; redraw(); go.focus(); }
+      else if (b.dataset.drop) { URL.revokeObjectURL(draft.photos.splice(Number(b.dataset.drop), 1)[0].url); draft.note = ""; redraw(); (go.hidden ? strip : go).focus(); }
       else if (b.matches("[data-alt]")) { setLook(IRIS); go.focus(); }
       else if (b.matches("[data-more]")) {
         const d = AH.dialog("Looks for a whole listing", '<div class="tilegrid">' + AH.tilesHTML(AH.LISTING_LOOKS.map((id) => AH.toolTile(AH.tool(id), id === draft.toolId)), "look") + "</div>", "tiles-dlg");

@@ -141,6 +141,7 @@
       '<div id="catalog"></div><div id="below">' + belowHTML() + "</div>";
     const hero = root.querySelector("#hero"), frame = root.querySelector("#heroFrame"), body = root.querySelector("#cbBody"), catalog = root.querySelector("#catalog"), below = root.querySelector("#below");
     let cmp = null, shown = "", form = null;
+    document.body.classList.add("strip-in-view"); // until the watcher below says otherwise, so the + does not blink
 
     // ---------- the picture ----------
     function picture(o) {
@@ -169,20 +170,15 @@
 
     // ---------- the bar ----------
     const leadOf = (task) => AH.tool(AH.GROUPS.find((g) => g.id === task).tools[0]);
+    const takesClip = (tool) => tool.inputMode !== "shoot" && (tool.ports || []).length > 0 && tool.ports.every((p) => p.kind === "video");
     function drawTask() {
-      const task = picked[mode], tool = leadOf(task), video = mode === "video";
+      const task = picked[mode], tool = leadOf(task), link = body.querySelector(".cb-tool");
       body.querySelectorAll("[data-task]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.task === task));
-      const link = body.querySelector(".cb-tool"), go = body.querySelector("[data-primary]");
-      if (video) {
-        link.hidden = true;
-        body.querySelector(".cb-line").textContent = tool.title + ", " + AH.priceText(tool);
-        go.href = AH.toolHref(tool.id);
-        picture({ video: tool.video, poster: tool.poster, alt: tool.title + " example" });
-      } else {
-        link.href = AH.toolHref(tool.id);
-        link.firstElementChild.textContent = tool.title + ", " + AH.priceText(tool);
-        picture(pairPicture(tool));
-      }
+      link.href = AH.toolHref(tool.id);
+      link.firstElementChild.textContent = tool.title + ", " + AH.priceText(tool);
+      if (mode === "photo") return picture(pairPicture(tool));
+      AH.setDropzone(body.querySelector(".cb-drop"), takesClip(tool) ? "clip" : "video");
+      picture({ video: tool.video, poster: tool.poster, alt: tool.title + " example" });
     }
     function drawBody() {
       form = null;
@@ -194,12 +190,11 @@
         } });
         return;
       }
-      if (mode === "all") { body.innerHTML = AH.dropzoneHTML("all"); return; }
+      if (mode === "all") { body.innerHTML = AH.dropzoneHTML("all", firstCatalogModel().title); return; }
       const video = mode === "video";
       body.innerHTML = '<div class="tilerow" role="group" aria-label="' + (video ? "Kind of video" : "What to fix") + '">' +
         AH.tilesHTML(AH.groupsIn(mode).map((g) => { const t = AH.tool(g.tools[0]); return { id: g.id, label: g.label, sub: video ? AH.needText(t) : "", img: AH.toolThumb(t) }; }), "task") + "</div>" +
-        '<div class="cb-act"><a class="cb-tool" href="#/"><span></span>' + icon("arrowRight", "sm") + "</a>" +
-        (video ? '<span class="cb-line"></span><a class="btn white" data-primary href="#/">Make this video</a>' : "") + "</div>" +
+        '<div class="cb-act"><a class="cb-tool" href="#/"><span></span>' + icon("arrowRight", "sm") + "</a></div>" +
         AH.dropzoneHTML(mode);
       drawTask();
     }
@@ -216,6 +211,16 @@
       below.hidden = all;
       catalog.innerHTML = "";
       if (all) drawCatalog();
+      watchStrip();
+    }
+    // On a phone the header + opens the same form as Full Listing, so it steps aside while the strip is in view.
+    let watcher = null;
+    function watchStrip() {
+      const px = (s) => document.querySelector(s).offsetHeight;
+      if (watcher) watcher.disconnect();
+      watcher = new IntersectionObserver((list) => document.body.classList.toggle("strip-in-view", list[list.length - 1].isIntersecting),
+        { rootMargin: -px(".hdr") + "px 0px " + -px("#bnav") + "px 0px", threshold: 0.5 });
+      watcher.observe(body.querySelector(".cb-drop"));
     }
 
     // ---------- all 83 tools ----------
@@ -245,6 +250,7 @@
         : '<div class="empty"><h2>No tools match</h2><p>Try another word, or clear the filters.</p><button class="btn" type="button" data-clear>Clear filters</button></div>';
       bindToolHover(grid);
       AH.hydrateLazy(grid);
+      AH.setDropzone(body.querySelector(".cb-drop"), "all", firstCatalogModel().title);
     }
     const refine = () => { AH.setHash(listHash()); drawList(); };
     catalog.addEventListener("input", (e) => { if (e.target.id === "catSearch") { list.q = e.target.value.trim(); refine(); } });
@@ -257,36 +263,40 @@
     });
 
     // ---------- events ----------
+    // The first photo tool in the list as it is filtered now, or Iris when there is none.
     function firstCatalogModel() {
       const cards = Array.from(catalog.querySelectorAll("#toolGrid .tcard"));
       const card = cards.find((c) => { const t = AH.tool(c.dataset.tool); return t && !AH.isVideo(t) && (t.kind === "models" || t.kind === "photo"); });
-      return card ? AH.tool(card.dataset.tool) : null;
+      return AH.tool(card ? card.dataset.tool : "model-iris");
+    }
+    // Where files go from this tab. `one` is set when the tool takes a single file.
+    function target() {
+      if (mode === "all") { const tool = firstCatalogModel(); return { tool, name: tool.title, one: "photo" }; }
+      const tool = leadOf(picked[mode]);
+      return { tool, name: AH.groupOf(tool.id).label, one: takesClip(tool) ? "clip" : "" };
+    }
+    function pick() {
+      if (mode === "listing") return form.choose();
+      const to = target();
+      AH.pickFiles(to.one === "clip" ? "video/*" : "image/*", !to.one, bring);
     }
     function bring(files) {
       if (mode === "listing") return form.add(files);
-      if (mode === "photo") {
-        if (files.length > 1) { setMode("listing"); AH.setHash("#/?mode=listing"); return form.add(files); }
-        const tool = leadOf(picked.photo);
-        AH.handoff = { toolId: tool.id, files };
-        location.hash = AH.toolHref(tool.id);
-        return;
-      }
-      const tool = mode === "video" ? leadOf(picked.video) : firstCatalogModel() || AH.tool("model-iris");
-      AH.handoff = { toolId: tool.id, files };
-      location.hash = AH.toolHref(tool.id);
+      if (mode === "photo" && files.length > 1) { setMode("listing"); AH.setHash("#/?mode=listing"); return form.add(files); }
+      const to = target(), extra = to.one ? files.length - 1 : 0;
+      if (extra) AH.toast(to.name + " takes 1 " + to.one + ". " + extra + (extra === 1 ? " was" : " were") + " left out.", "info");
+      AH.handoff = { toolId: to.tool.id, files: to.one ? files.slice(0, 1) : files };
+      location.hash = AH.toolHref(to.tool.id);
     }
     root.querySelector("#createBar").addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.mode) { q.look = ""; AH.setHash("#/" + AH.param({ mode: b.dataset.mode === "photo" ? "" : b.dataset.mode })); setMode(b.dataset.mode); }
       else if (b.dataset.task) { picked[mode] = b.dataset.task; drawTask(); }
-      else if (b.matches("[data-dropopen]")) {
-        if (mode === "listing") { if (form) form.choose(); }
-        else AH.pickFiles("image/*", true, bring);
-      }
+      else if (b.matches("[data-dropopen]")) pick();
     });
 
-    // Drop photos anywhere on the Create home. The veil names the tab the drop lands in.
+    // Drop files anywhere on the Create home. The veil names the tab the drop lands in.
     const veil = root.querySelector("#dropVeil"), veilText = veil.querySelector("b");
     const ac = new AbortController(), sig = { signal: ac.signal };
     let depth = 0;
@@ -296,16 +306,17 @@
       hero.classList.toggle("over", on);
       veil.hidden = !on;
       body.querySelectorAll(".cb-drop").forEach((d) => d.classList.toggle("is-dragover", on));
-      if (on) veilText.textContent = mode === "listing" ? "Drop to add to Full Listing" : "Drop photos to start";
+      if (on) veilText.textContent = mode === "listing" ? "Drop to add to Full Listing" : "Drop " + ({ clip: "a video clip", photo: "a photo" }[target().one] || "photos") + " to start";
     }
     function dropped(list) {
       const files = Array.from(list || []);
       if (!files.length) return;
-      const images = files.filter((f) => /^image\//.test(f.type));
-      const skipped = files.length - images.length;
-      if (!images.length) { AH.toast(mode === "listing" ? "Full Listing takes photos only." : "Only photos can be dropped here.", "info"); return; }
-      if (skipped) AH.toast(skipped + (skipped === 1 ? " file was left out. Photos only." : " files were left out. Photos only."), "info");
-      bring(images);
+      const clip = mode !== "listing" && target().one === "clip";
+      const fit = files.filter((f) => f.type.startsWith(clip ? "video/" : "image/"));
+      const skipped = files.length - fit.length;
+      if (!fit.length) { AH.toast(clip ? target().name + " takes a video clip." : mode === "listing" ? "Full Listing takes photos only." : "Only photos can be dropped here.", "info"); return; }
+      if (skipped) AH.toast(skipped + (skipped === 1 ? " file was" : " files were") + " left out. " + (clip ? "Video" : "Photos") + " only.", "info");
+      bring(fit);
     }
     document.addEventListener("dragenter", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); depth++; showDrop(true); }, sig);
     document.addEventListener("dragover", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (!depth) { depth = 1; showDrop(true); } }, sig);
@@ -332,7 +343,7 @@
 
     AH.hydrateLazy(below);
     AH.bindFeed(below);
-    leaveHome = () => { leaveHome = null; ac.abort(); const v = frame.querySelector("video"); if (v) v.pause(); };
+    leaveHome = () => { leaveHome = null; ac.abort(); watcher.disconnect(); const v = frame.querySelector("video"); if (v) v.pause(); };
   };
 
   function belowHTML() {
