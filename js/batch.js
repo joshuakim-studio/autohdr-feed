@@ -47,7 +47,6 @@
   // ---------- the form ----------
   // One draft for both places, so photos added on Home are still there in the dialog.
   const draft = { name: "", photos: [], toolId: IRIS, note: "", busy: "" };
-  AH.batchDraft = draft;
 
   AH.batchForm = function (host, o) {
     o = o || {};

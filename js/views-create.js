@@ -5,7 +5,6 @@
   const icon = AH.icon;
   const V = (AH.views = AH.views || {});
 
-  AH.KIND_PLURAL = { models: "Photo Models", photo: "Photo Presets", templates: "Video Templates", video: "Video Presets" };
   AH.KIND_SINGULAR = { models: "Photo Model", photo: "Photo Preset", templates: "Video Template", video: "Video Preset" };
 
   // What a tool takes: "5 photos", "1 clip".

@@ -169,11 +169,6 @@
   AH.fmtCue = function (sec, total) {
     return total && total >= 90 ? AH.fmtDur(sec) : (Math.round((Number(sec) || 0) * 10) / 10).toFixed(1) + "s";
   };
-  AH.fmtSec = function (sec) {
-    sec = Number(sec) || 0;
-    if (sec >= 60) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); return m + "m " + s + "s"; }
-    return (Math.round(sec * 10) / 10) + "s";
-  };
   AH.timeAgo = function (iso) {
     const t = new Date(iso).getTime();
     const d = DEMO_NOW - t;
@@ -482,29 +477,4 @@
     return AH.filterFeed({ tool: toolId, sort: "top" });
   };
 
-  // ---------- post-record details for creator page ----------
-  AH.authors = function () {
-    const set = new Set();
-    AH.feedAll().forEach((f) => set.add(f.author));
-    set.add("You");
-    return Array.from(set);
-  };
-
-  AH.safeVideos = function (root) {
-    // pause all videos that scroll out of view
-    if (!root || !("IntersectionObserver" in window)) return;
-    const vids = root.querySelectorAll("video[data-lazyplay]");
-    if (!vids.length) return;
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        const v = e.target;
-        if (e.isIntersecting) {
-          if (v.dataset.want === "1") v.play().catch(() => {});
-        } else {
-          if (!v.paused) { v.dataset.want = "1"; v.pause(); }
-        }
-      });
-    }, { threshold: 0.35 });
-    vids.forEach((v) => io.observe(v));
-  };
 })();

@@ -159,6 +159,26 @@
     }
     return lut;
   };
+  // The example's curve assumes the example's exposure, so a darker photo would come out darker still.
+  // Brightness is pulled back between the photo and the example, and at least halfway up to a brighter one.
+  const light = (h, luts) => {
+    let sum = 0;
+    [0.2126, 0.7152, 0.0722].forEach((k, ch) => { for (let v = 0; v < 256; v++) sum += k * (h[ch][v] - (v ? h[ch][v - 1] : 0)) * (luts ? luts[ch][v] : v); });
+    return sum / h[0][255];
+  };
+  const settle = (luts, photo, example) => {
+    const own = light(photo), goal = light(example), now = light(photo, luts);
+    const low = goal > own ? (own + goal) / 2 : goal, high = Math.max(own, goal);
+    if (now >= low && now <= high) return luts;
+    // Ease back toward the photo itself, or open up a dark photo before the curve so its colors stay true.
+    const fix = now < low && own < low
+      ? (p) => luts.map((l) => l.map((v, x) => l[Math.round(255 * Math.pow(x / 255, 1 - 0.85 * p))]))
+      : (p) => luts.map((l) => l.map((v, x) => (now < low ? x * p + v * (1 - p) : v * p + x * (1 - p))));
+    const want = now < low ? low : high;
+    let a = 0, b = 1;
+    for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (light(photo, fix(m)) < want) a = m; else b = m; }
+    return fix(a);
+  };
   AH.previewLook = async function (photoUrl, before, after) {
     const img = await loadImg(photoUrl);
     const c = canvasOf(img.naturalWidth, img.naturalHeight), g = c.getContext("2d", { willReadFrequently: true });
@@ -166,8 +186,8 @@
     let luts;
     try {
       const pair = before && before !== after;
-      const to = curves(await loadImg(after)), from = curves(pair ? await loadImg(before) : img);
-      luts = [0, 1, 2].map((ch) => matchLut(from[ch], to[ch], pair ? 0.9 : 0.5));
+      const to = curves(await loadImg(after)), own = curves(img), from = pair ? curves(await loadImg(before)) : own;
+      luts = settle([0, 1, 2].map((ch) => matchLut(from[ch], to[ch], pair ? 0.9 : 0.5)), own, to);
     } catch (e) { // opened from disk: the example's pixels cannot be read, so use a gentle contrast curve
       const s = new Uint8ClampedArray(256);
       for (let v = 0; v < 256; v++) s[v] = v + 14 * Math.sin((v / 255 - 0.25) * Math.PI);
@@ -498,9 +518,6 @@
   };
 
   // ---------- small shared HTML ----------
-  AH.starsText = function (rating) {
-    return AH.icon("star", "sm") + "<span>" + (Math.round(rating * 10) / 10).toFixed(1) + "</span>";
-  };
   AH.lazyImg = function (src, alt, cls) {
     return '<img src="' + esc(src) + '" alt="' + esc(alt || "") + '" loading="lazy" decoding="async" class="lazyin ' + (cls || "") + '" onload="this.classList.add(\'loaded\')">';
   };

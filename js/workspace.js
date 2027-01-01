@@ -216,7 +216,7 @@
       toolbar.hidden = !result;
       if (result) {
         const again = v ? AH.priceText(AH.tool(v.toolId) || tool) : AH.priceText(tool);
-        const act = (id, long, short, ic, cls) => '<button class="btn ' + (cls || "") + '" type="button" data-tool-act="' + id + '" aria-label="' + esc(long) + '">' + icon(ic) + '<span class="long">' + esc(long) + '</span><span class="short">' + esc(short) + "</span></button>";
+        const act = (id, long, short, ic, cls) => '<button class="btn ' + (cls || "") + '" type="button" data-tool-act="' + id + '" aria-label="' + esc(long) + '" title="' + esc(long) + '">' + icon(ic) + '<span class="long">' + esc(long) + '</span><span class="short">' + esc(short) + "</span></button>";
         const had = document.activeElement && document.activeElement.dataset.toolAct;
         toolbar.innerHTML = (isVideo ? "" : act("fix", "Apply another fix", "Fix", "wand")) + act("rerun", "Re-run, " + again, "Re-run", "refresh") +
           (isVideo ? act("share", "Share to feed", "Share", "share") + act("save", at ? "Saved to " + at.name : "Save to listing", at ? "Saved" : "Save", "folder", "white")

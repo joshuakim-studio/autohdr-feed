@@ -75,6 +75,9 @@
 .home-sec + .home-sec { margin-top: 40px; }
 .fgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .fgrid .fcard { margin: 0; }
+.fgrid .fmedia { aspect-ratio: 4 / 3; }
+.fgrid .fopen, .fgrid .fimg, .fgrid .fcollage { height: 100%; }
+.fgrid .fimg, .fgrid .fcollage img { object-fit: cover; }
 .chain ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .chain img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--field); }
 .chain li:first-child img { border-radius: 12px 0 0 12px; }

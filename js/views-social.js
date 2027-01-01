@@ -103,7 +103,7 @@
         (opts.noHover || m.own || !m.poster ? "" : '<video muted loop playsinline preload="none" data-hover-src="' + esc(m.src) + '" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none"></video>') +
         '<span class="fbadge">' + icon("video", "sm") + "Video</span>" +
         (it.mine ? '<span class="fbadge new">Your post</span>' : win ? '<span class="fbadge win">' + icon("crown", "sm") + "Weekly #1</span>" : isNew ? '<span class="fbadge new">New today</span>' : "") +
-        '<span class="fdur">' + AH.fmtDur(dur) + "</span>" +
+        (dur >= 1 ? '<span class="fdur">' + AH.fmtDur(dur) + "</span>" : "") +
         "</div>";
     } else {
       const m = it.media || {};
