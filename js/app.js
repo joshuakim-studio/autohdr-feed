@@ -17,7 +17,7 @@
     '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
-    '<span class="flinks"><a href="#/" aria-label="Back to the overview hub">← Hub</a><a href="#/create">Create</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
+    '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/publish">Publish</a><a href="#/notes">Design Notes</a></span></footer>';
 
   function setActiveNav(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -32,32 +32,30 @@
     const b = document.getElementById("hdrBack");
     const inSub = document.body.classList.contains("is-tool") || currentViewHash && /^#\/(post|publish|u|t)\b/.test(currentViewHash);
     if (b) { b.hidden = !inSub; b.classList.toggle("visible", !!inSub); }
+    if (AH.lib && AH.credits) drawAcct();
   }
 
   function renderMain(hash) {
     const raw = hash.slice(1);
     const qi = raw.indexOf("?");
     const pathPart = qi >= 0 ? raw.slice(0, qi) : raw;
-    const query = qi >= 0 ? raw.slice(qi + 1) : "";
     const seg = pathPart.split("/").filter(Boolean);
     const path = seg[0] || "";
-    // The bare root URL is the Submission Hub. A query on the root and #/create both open Create.
-    const isHub = path === "" && !query;
-    document.body.classList.toggle("is-hub", isHub);
+    // The root URL (#/) is the real AutoHDR product: the Create home workspace. #/create is an alias.
     document.body.classList.toggle("is-tool", path === "t");
-    document.body.classList.toggle("is-home", !isHub && !["t", "feed", "leaders", "notes", "publish", "u"].includes(path));
+    document.body.classList.toggle("is-home", !["t", "feed", "leaders", "notes", "publish", "u", "library"].includes(path));
     document.body.classList.remove("is-post");
     AH.postOrder = null;
     let title = "AutoHDR · Create";
-    if (isHub) {
-      title = "AutoHDR redesign · Chanwoo (Joshua) Kim";
-      V.hub(root);
-      setActiveNav("");
-    } else if (path === "t" && seg[1]) {
+    if (path === "t" && seg[1]) {
       const t = AH.tool(decodeURIComponent(seg[1]));
       title = (t ? t.title : "Tool") + " · AutoHDR";
       V.tool(root, { id: decodeURIComponent(seg[1]) });
       setActiveNav("create");
+    } else if (path === "library") {
+      title = "My Library · AutoHDR";
+      V.library(root);
+      setActiveNav("library");
     } else if (path === "feed") {
       title = "Live Feed · AutoHDR";
       V.feed(root);
@@ -79,11 +77,11 @@
       V.creator(root, { name: seg[1] });
       setActiveNav("feed");
     } else {
-      // #/create, a filtered root link (#/?kind=...) and unknown routes all render Create.
+      // #/, #/create, a filtered root link (#/?kind=...) and unknown routes all render Create.
       V.home(root);
       setActiveNav("create");
     }
-    if (!isHub && !root.querySelector(".foot")) root.insertAdjacentHTML("beforeend", FOOTER);
+    if (!root.querySelector(".foot")) root.insertAdjacentHTML("beforeend", FOOTER);
     AH.hydrateIcons(root);
     AH.hydrateLazy(root);
     currentViewHash = hash;
@@ -199,6 +197,45 @@
     if (e.key === "ArrowRight" && AH.stepPost) AH.stepPost(1);
     if (e.key === "ArrowLeft" && AH.stepPost) AH.stepPost(-1);
   });
+
+  // ---- header account popover, credits pill and upload button ----
+  const acctPop = document.getElementById("acctPop");
+  const acctBtn = document.getElementById("acctBtn");
+  const creditsBtn = document.getElementById("creditsBtn");
+  const hdrUpload = document.getElementById("hdrUpload");
+  function drawAcct() {
+    if (!AH.lib || !AH.credits) return;
+    const cr = AH.credits;
+    const n1 = document.getElementById("creditsN"), n2 = document.getElementById("acctCredits"), bar = document.getElementById("acctBar");
+    if (n1) n1.textContent = cr.balance;
+    if (n2) n2.textContent = cr.balance;
+    if (bar) bar.style.width = Math.round((cr.balance / cr.total) * 100) + "%";
+    const list = document.getElementById("acctActivity");
+    if (list) {
+      const items = AH.lib.activity().slice(0, 4);
+      list.innerHTML = items.map((it) => "<li><b>" + AH.esc(it.text) + "</b><time>" + AH.esc(AH.lib.ago(it.at)) + "</time></li>").join("") || "<li><b>No recent activity yet</b></li>";
+    }
+  }
+  function setAcct(open) {
+    if (!acctPop) return;
+    acctPop.hidden = !open;
+    [acctBtn, creditsBtn].forEach((b) => { if (b) b.setAttribute("aria-expanded", open ? "true" : "false"); });
+    if (open) drawAcct();
+  }
+  function toggleAcct(e) {
+    if (e) e.stopPropagation();
+    setAcct(!!(acctPop && acctPop.hidden));
+  }
+  if (acctBtn) acctBtn.addEventListener("click", toggleAcct);
+  if (creditsBtn) creditsBtn.addEventListener("click", toggleAcct);
+  if (hdrUpload) hdrUpload.addEventListener("click", () => AH.openUploadModal({}));
+  if (acctPop) acctPop.addEventListener("click", (e) => { if (e.target.closest("a")) setAcct(false); });
+  document.addEventListener("click", (e) => {
+    if (acctPop && !acctPop.hidden && !e.target.closest("#acctPop") && !e.target.closest("#acctBtn") && !e.target.closest("#creditsBtn")) setAcct(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && acctPop && !acctPop.hidden) setAcct(false); });
+  window.addEventListener("hashchange", () => setAcct(false));
+  drawAcct();
 
   // fill static [data-ic] placeholders in the shell
   document.querySelectorAll("[data-ic]").forEach((el) => {

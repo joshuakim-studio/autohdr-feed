@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#04070a">
-  <title>AutoHDR redesign · Chanwoo (Joshua) Kim</title>
-  <meta name="description" content="A working prototype for AutoHDR, and the thinking behind it.">
-  <meta property="og:title" content="AutoHDR redesign · Chanwoo (Joshua) Kim">
-  <meta property="og:description" content="A working prototype for AutoHDR, and the thinking behind it.">
+  <title>AutoHDR · Edit your listing in seconds</title>
+  <meta name="description" content="Upload property photos, apply a proven look, and deliver ready-to-list edits.">
+  <meta property="og:title" content="AutoHDR · Edit your listing in seconds">
+  <meta property="og:description" content="Upload property photos, apply a proven look, and deliver ready-to-list edits.">
   <meta property="og:image" content="https://joshuakim-studio.github.io/autohdr-feed/brand/hero.jpg">
   <link rel="icon" href="brand/autohdr.svg" type="image/svg+xml">
   <link rel="preload" href="brand/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -28,15 +28,33 @@
         <span>AutoHDR</span>
       </a>
       <nav class="hdr-nav" aria-label="Primary">
-        <a href="#/create" data-nav="create">Create</a>
+        <a href="#/" data-nav="create">Create</a>
+        <a href="#/library" data-nav="library">My Library</a>
         <a href="#/feed" data-nav="feed">Feed</a>
         <a href="#/leaders" data-nav="leaders">Leaderboard</a>
-        <a href="#/notes" data-nav="notes">Design Notes</a>
       </nav>
       <div class="hdr-right">
         <span class="pill streak" id="hdrStreak" title="Daily streak" hidden><span data-ic="flame"></span><b id="streakN">0</b></span>
-        <a class="btn white sm hdr-publish" href="#/publish"><span class="ic" data-ic="plus"></span><span>Publish</span></a>
-        <a class="avatar me" href="#/u/You" aria-label="Your profile">You</a>
+        <button class="pill credits" id="creditsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop" aria-label="Credits and account"><span data-ic="bolt"></span><b id="creditsN">42</b><span>credits</span></button>
+        <button class="btn white sm hdr-upload" id="hdrUpload" type="button" aria-label="Upload listing photos"><span class="ic" data-ic="plus"></span><span class="hdr-upload-txt">Upload</span></button>
+        <button class="avatar me" id="acctBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctPop" aria-label="Account menu">You</button>
+        <div class="acct-pop" id="acctPop" hidden role="menu" aria-label="Account">
+          <div class="ap-head">
+            <span class="avatar me" aria-hidden="true">You</span>
+            <div class="ap-who"><b>Demo account</b><span>Saved in this browser only</span></div>
+          </div>
+          <div class="ap-credits"><span>Credits remaining</span><b><span id="acctCredits">42</span> / 100</b></div>
+          <div class="ap-bar" aria-hidden="true"><i id="acctBar" style="width:42%"></i></div>
+          <div class="ap-sec">
+            <span class="ap-label">Recent activity</span>
+            <ul class="ap-list" id="acctActivity"></ul>
+          </div>
+          <div class="ap-links">
+            <a href="#/library" role="menuitem">My Library</a>
+            <a href="#/u/You" role="menuitem">Your profile</a>
+            <a href="#/notes" role="menuitem" class="ap-notes">Design Notes</a>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -44,11 +62,10 @@
   <main id="main" tabindex="-1"></main>
 
   <nav class="bnav" id="bnav" aria-label="Mobile navigation">
-    <a href="#/create" data-nav="create"><span class="ic" data-ic="grid"></span><em>Create</em></a>
+    <a href="#/" data-nav="create"><span class="ic" data-ic="grid"></span><em>Create</em></a>
+    <a href="#/library" data-nav="library"><span class="ic" data-ic="folder"></span><em>My Library</em></a>
     <a href="#/feed" data-nav="feed"><span class="ic" data-ic="feed"></span><em>Feed</em></a>
-    <a class="bnav-plus" href="#/publish" aria-label="Publish your work"><span class="ic" data-ic="plus"></span></a>
     <a href="#/leaders" data-nav="leaders"><span class="ic" data-ic="trophy"></span><em>Leaderboard</em></a>
-    <a href="#/notes" data-nav="notes"><span class="ic" data-ic="notes"></span><em>Notes</em></a>
   </nav>
 
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -61,9 +78,10 @@
   <script src="js/ui.js" defer></script>
   <script src="js/bits.js" defer></script>
   <script src="js/scene.js" defer></script>
+  <script src="js/library.js" defer></script>
   <script src="js/views-create.js" defer></script>
   <script src="js/views-social.js" defer></script>
-  <script src="js/views-hub.js" defer></script>
+  <script src="js/views-library.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>

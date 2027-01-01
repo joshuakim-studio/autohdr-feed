@@ -38,6 +38,7 @@
     const isVideo = t.kind === "video" || t.kind === "templates";
     const hasBefore = t.kind !== "video" && t.kind !== "templates" && t.before && t.after && t.before !== t.after;
     const poster = t.poster || t.after || t.before;
+    const saved = AH.lib.isSavedTool(t.id);
     return '<article class="tcard ' + (isVideo ? "video" : "photo") + (hasBefore ? " has-ba" : "") + '" data-tool="' + esc(t.id) + '">' +
       '<a class="tcard-media" href="#/t/' + encodeURIComponent(t.id) + '" aria-label="' + esc(t.title) + '">' +
       AH.lazyImg(poster, t.title) +
@@ -49,10 +50,30 @@
         '<span class="tcard-split-knob" aria-hidden="true">' + SPLIT_ICON + "</span>" : "") +
       "</a>" +
       '<div class="tcard-body">' +
-      '<h3 class="tcard-title"><a href="#/t/' + encodeURIComponent(t.id) + '">' + esc(t.title) + "</a></h3>" +
+      '<div class="tcard-row"><h3 class="tcard-title"><a href="#/t/' + encodeURIComponent(t.id) + '">' + esc(t.title) + "</a></h3>" +
+      '<button class="tcard-save' + (saved ? " on" : "") + '" type="button" data-save-tool="' + esc(t.id) + '" data-save-off="Save ' + esc(t.title) + ' to My Library" aria-pressed="' + (saved ? "true" : "false") + '" aria-label="' + (saved ? "Remove from Saved tools" : "Save " + esc(t.title) + " to My Library") + '" title="' + (saved ? "Saved to My Library" : "Save to My Library") + '">' + icon("bookmark", "sm") + "</button></div>" +
       '<div class="tcard-by">' + esc(t.creator) + "</div>" +
       "</div></article>";
   }
+
+  // Save or unsave any tool card and tool page into My Library -> Saved tools.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-save-tool]");
+    if (!b) return;
+    e.preventDefault();
+    const id = b.getAttribute("data-save-tool");
+    const on = AH.lib.toggleSavedTool(id);
+    document.querySelectorAll("[data-save-tool]").forEach((x) => {
+      if (x.getAttribute("data-save-tool") !== id) return;
+      x.classList.toggle("on", on);
+      x.setAttribute("aria-pressed", on ? "true" : "false");
+      x.setAttribute("aria-label", on ? "Remove from Saved tools" : (x.getAttribute("data-save-off") || "Save to My Library"));
+      if (x.classList.contains("tcard-save")) x.title = on ? "Saved to My Library" : "Save to My Library";
+      const lab = x.querySelector("[data-save-label]");
+      if (lab) lab.textContent = on ? "Saved" : "Save";
+    });
+    AH.toast(on ? "Saved to My Library" : "Removed from Saved tools", on ? "check" : "info");
+  });
 
   function bindToolHover(root) {
     root.querySelectorAll(".tcard").forEach((card) => {
@@ -121,11 +142,10 @@
       '<div class="hero-frame" id="heroFrame"></div>' +
       '<div class="hero-in">' +
       '<div class="hero-copy"><p class="hero-eyebrow">Free demo · No account needed</p>' +
-      '<h1>Make every listing look <em>unreal.</em></h1>' +
-      '<p class="lede">Pick a look below, drag the line to compare, or drop your own photo.</p></div>' +
-      '<div class="hero-cta"><a class="btn white" href="#/t/clip-five-shot-sunlit-architecture-montage">Open Five Shot' + icon("arrowRight", "sm") + '</a>' +
-      '<button class="btn" type="button" id="tryPhoto">' + icon("upload", "sm") + 'Upload photo</button>' +
-      '<input type="file" id="tryFile" accept="image/*" hidden></div>' +
+      '<h1>Edit your listing in <em>seconds.</em></h1>' +
+      '<p class="lede">Upload property photos, apply a proven look, and deliver ready-to-list edits.</p></div>' +
+      '<div class="hero-cta"><button class="btn white" type="button" id="heroUpload">' + icon("plus", "sm") + 'Upload listing photos</button>' +
+      '<button class="btn" type="button" id="heroBrowse">Browse tools</button></div>' +
       '<div class="hero-tray"><span class="hero-dock-label" id="tryLooksLabel">Tap a look to preview</span>' +
       '<div class="hero-looks" role="group" aria-labelledby="tryLooksLabel">' +
       TRY.map((x, i) => '<button type="button" data-try="' + i + '" aria-pressed="' + (i === tryAt) + '"><img src="' + esc(x.t.after) + '" alt=""><span>' + x.label + "</span></button>").join("") + "</div>" +
@@ -134,9 +154,27 @@
       '<button class="hero-scroll" type="button" id="heroScroll"><span>Scroll to see how it works</span>' + icon("chevronDown", "sm") + "</button>" +
       "</section>";
   }
+
+  // The 3-step customer flow strip right under the hero. 01 opens the upload modal, 02 jumps to the tools grid.
+  function stepsHTML() {
+    return '<section class="steps" aria-label="How AutoHDR works">' +
+      '<div class="steps-in">' +
+      '<button class="step" type="button" data-step-action="upload"><span class="step-n">01</span><span class="step-txt"><b class="step-t">Upload</b><span class="step-d">Drop RAW or JPG listing photos, or try a sample house</span></span>' + icon("arrowRight", "sm") + "</button>" +
+      '<button class="step" type="button" data-step-action="look"><span class="step-n">02</span><span class="step-txt"><b class="step-t">Pick a look</b><span class="step-d">Apply Twilight, HDR, Sky Replace, or a video preset</span></span>' + icon("arrowRight", "sm") + "</button>" +
+      '<a class="step" href="#/library"><span class="step-n">03</span><span class="step-txt"><b class="step-t">Deliver</b><span class="step-d">Review Before / After, save to My Library, export or share</span></span>' + icon("arrowRight", "sm") + "</a>" +
+      "</div></section>";
+  }
+  function bindSteps(el) {
+    if (!el) return;
+    el.querySelectorAll("[data-step-action]").forEach((b) => b.addEventListener("click", () => {
+      const a = b.getAttribute("data-step-action");
+      if (a === "upload") { AH.openUploadModal({}); return; }
+      if (a === "look") { const bs = document.querySelector(".browse"); if (bs) bs.scrollIntoView(); }
+    }));
+  }
   const DRAG_CUE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5"/><path d="m15 7 5 5-5 5"/></svg>';
   function bindTry(hero) {
-    const frame = hero.querySelector("#heroFrame"), file = hero.querySelector("#tryFile"), link = hero.querySelector("#tryTool");
+    const frame = hero.querySelector("#heroFrame"), link = hero.querySelector("#tryTool");
     let cmp = null, busy = 0, goal = 50, at = 50, raf = 0;
     // a small "Drag to compare" pill rides above the handle until the visitor drags or taps the slider
     const addCue = (c) => {
@@ -195,12 +233,13 @@
       const stage = document.querySelector(".scene");
       if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    // the visitor's photo goes straight to the tool on screen, which renders it on arrival
-    const send = (files) => { if (!files.length) return; AH.handoff = { toolId: TRY[tryAt].t.id, file: files[0] }; location.hash = "#/t/" + encodeURIComponent(TRY[tryAt].t.id); };
     hero.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.try), true)));
-    hero.querySelector("#tryPhoto").addEventListener("click", () => file.click());
-    file.addEventListener("change", () => send(Array.from(file.files)));
-    AH.dropZone(frame, send);
+    const upBtn = hero.querySelector("#heroUpload");
+    if (upBtn) upBtn.addEventListener("click", () => AH.openUploadModal({}));
+    const browseBtn = hero.querySelector("#heroBrowse");
+    if (browseBtn) browseBtn.addEventListener("click", () => { const bs = document.querySelector(".browse"); if (bs) bs.scrollIntoView(); });
+    // property photos dropped on the hero open the batch upload modal with those files picked
+    AH.dropZone(frame, (files) => { if (files.length) AH.openUploadModal({ files: files }); });
     show(tryAt, !tryPlayed);
     tryPlayed = true;
   }
@@ -309,8 +348,9 @@
     const old = root.querySelector(".browse");
     if (old) old.outerHTML = browseHTML;
     else {
-      root.innerHTML = tryHTML() + AH.sceneHTML() + browseHTML;
+      root.innerHTML = tryHTML() + stepsHTML() + AH.sceneHTML() + browseHTML;
       bindTry(root.querySelector(".hero"));
+      bindSteps(root.querySelector(".steps"));
       AH.initScene(root.querySelector(".scene"));
       root.querySelectorAll("[data-tools]").forEach((a) => a.addEventListener("click", (e) => {
         e.preventDefault();
@@ -489,8 +529,10 @@
     }
 
     // ---------- markup ----------
+    const savedTool = AH.lib.isSavedTool(tool.id);
     const byline = '<p class="byline"><span>by <button class="linkish" type="button" data-follow-name="' + esc(tool.creator) + '" title="Follow ' + esc(tool.creator) + '">' + esc(tool.creator) + "</button></span>" +
-      (tool.ratingCount ? '<span class="stars">' + icon("star", "sm") + (Math.round(tool.rating * 10) / 10).toFixed(1) + " (" + tool.ratingCount + ")</span>" : "") + "</p>";
+      (tool.ratingCount ? '<span class="stars">' + icon("star", "sm") + (Math.round(tool.rating * 10) / 10).toFixed(1) + " (" + tool.ratingCount + ")</span>" : "") +
+      '<button class="tool-save' + (savedTool ? " on" : "") + '" type="button" data-save-tool="' + esc(tool.id) + '" data-save-off="Save this tool to My Library" aria-pressed="' + (savedTool ? "true" : "false") + '" aria-label="' + (savedTool ? "Remove from Saved tools" : "Save this tool to My Library") + '">' + icon("bookmark", "sm") + '<span data-save-label>' + (savedTool ? "Saved" : "Save") + "</span></button></p>";
     const guide = isTemplate || !(tool.ports || []).length || !isVideo
       ? (tool.requirements || []).map((r) => "<li>" + esc(r) + "</li>")
       : slots.filter((s) => s.instruction).map((s) => "<li><b>" + esc(s.label) + ".</b> " + esc(s.instruction) + "</li>");
@@ -729,4 +771,5 @@
   }
   AH.copyText = copyText;
   AH.bindToolHover = bindToolHover;
+  AH.toolCardHTML = cardHTML;
 })();

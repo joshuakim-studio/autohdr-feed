@@ -725,7 +725,7 @@
     const firstTool = q.tool && AH.tool(q.tool) ? q.tool : (Object.keys(AH.state.generates).pop() || "model-true");
     const st = { toolId: firstTool, kind: "", media: null, assets: null, name: "", title: "", busy: false };
     // coming from a tool page: the result is already attached
-    if (q.from === "result" && AH.draft && AH.draft.toolId === firstTool) Object.assign(st, { kind: AH.draft.kind, media: AH.draft.media, name: AH.draft.name });
+    if (q.from === "result" && AH.draft && AH.draft.toolId === firstTool) Object.assign(st, { kind: AH.draft.kind, media: AH.draft.media, name: AH.draft.name, title: AH.draft.title || "" });
     const ready = () => !!(st.media || st.assets);
     const clear = () => Object.assign(st, { kind: "", media: null, assets: null, name: "" });
 
