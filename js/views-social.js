@@ -228,7 +228,7 @@
       fbtn("tool", tool ? tool.title.slice(0, 22) + (tool.title.length > 22 ? "..." : "") : "All tools", !!tool) +
       "</div></div>" +
       (sort === "top" ? '<p class="sort-note">' + icon("star", "sm") + "<span>Top rated shows posts with " + AH.RATED_MIN + " or more ratings first.</span></p>" : "") +
-      (chips.length ? '<div class="active-chips">' + chips.join("") + "</div>" : "") + winHTML +
+      (chips.length ? '<div class="active-chips">' + chips.join("") + "</div>" : "") + winHTML + AH.pickCtaHTML() +
       '<div class="feed-grid">' +
       (items.length
         ? grid(items.slice(0, PAGE)) + '<button class="btn more" type="button" id="more" hidden></button>'

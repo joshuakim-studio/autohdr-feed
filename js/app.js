@@ -44,7 +44,7 @@
     const path = seg[0] || "";
     // The root URL (#/) is the real AutoHDR product: the Create home workspace. #/create is an alias.
     document.body.classList.toggle("is-tool", path === "t");
-    document.body.classList.toggle("is-home", !["t", "feed", "leaders", "notes", "publish", "u", "library"].includes(path));
+    document.body.classList.toggle("is-home", !["t", "feed", "leaders", "notes", "publish", "u", "library", "pick"].includes(path));
     document.body.classList.remove("is-post");
     AH.postOrder = null;
     let title = "AutoHDR · Create";
@@ -69,6 +69,10 @@
       title = "Design Notes · AutoHDR";
       V.notes(root);
       setActiveNav("notes");
+    } else if (path === "pick") {
+      title = "Which one would you book? · AutoHDR";
+      V.pick(root);
+      setActiveNav("feed");
     } else if (path === "publish") {
       title = "Publish · AutoHDR";
       V.publish(root);

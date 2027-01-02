@@ -24,6 +24,7 @@
 
     root.innerHTML = '<div class="comm-head">' + AH.switchHTML("leaders", "Leaderboard") + seg("range") + '<p class="comm-cd">Boards close in <b>' + AH.cdHTML("week") + "</b></p></div>" +
       '<header class="lb-head"><h2>Number 1 gets featured for hire</h2><span class="lb-tag">Concept</span><p>Every city and specialty has its own number 1. Each board opens again on Monday.</p></header>' +
+      AH.pickCtaHTML() +
       '<div class="lb-scope">' + seg("city") + seg("work") + "</div>" +
       '<div class="lb-scope-m">' + ["range", "city", "work"].map(picker).join("") + "</div>" +
       '<div id="lb"></div>';
