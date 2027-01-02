@@ -690,6 +690,28 @@ img.lazyin.loaded { opacity: 1; }
 .nbound tbody th { width: 140px; font-weight: 620; color: var(--ink); }
 .nbound td:last-child { color: var(--ink); }
 .nsec .nfine { margin-top: 14px; font-size: 13px; line-height: 1.55; color: var(--faint); }
+/* Design Notes: walkthrough video and original vs new */
+.nvideo { margin: 16px 0 10px; }
+.nvideo video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+.nvideo figcaption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--soft); }
+.nvideo figcaption b { color: var(--ink); font-weight: 620; }
+.nchap { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
+.nchap li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--soft); }
+.nchap button { flex: none; min-width: 44px; padding: 2px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 620; font-variant-numeric: tabular-nums; text-align: left; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.nchap button:hover { text-decoration-color: var(--ink); }
+.ncmp { display: grid; gap: 18px; margin-top: 18px; }
+.ncmp-row { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.ncmp-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.ncmp-pics.single { grid-template-columns: minmax(0, 1fr); }
+.ncmp-pics figure { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--field); }
+.ncmp-pics img { display: block; width: 100%; height: auto; }
+.ncmp-tag { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 999px; background: var(--scrim); color: var(--ink); font-size: 12px; font-weight: 620; }
+.ncmp-row h3 { margin: 14px 0 4px; font-size: 17px; font-weight: 620; letter-spacing: -0.015em; }
+.nsec .ncmp-row p { margin: 0; font-size: 14px; line-height: 1.6; }
+@media (max-width: 760px) {
+  .nchap { grid-template-columns: minmax(0, 1fr); }
+  .ncmp-pics { grid-template-columns: minmax(0, 1fr); }
+}
 .credit { margin: 18px 4px 0; font-size: 13px; color: var(--soft); }
 .credit .cid { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .credit b { color: var(--ink); font-weight: 620; }

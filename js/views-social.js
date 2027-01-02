@@ -621,6 +621,34 @@
       '<span class="clinks">' +
       ext("joshuakim.studio", "https://joshuakim.studio") + ext("LinkedIn", "https://www.linkedin.com/in/joshuakim-uiux") + ext("GitHub", "https://github.com/joshuakim-studio") + "</span></div>" +
 
+      '<section class="nsec nwatch"><h2>Watch the walkthrough, 51 seconds</h2>' +
+      '<p>Recorded from this build on a 1280 x 720 screen: Home before and after, the HDR tool with a 3-exposure bracket, a local merge, the download, the daily pick on Feed, and a shoot request.</p>' +
+      '<figure class="nvideo"><video id="nvid" controls playsinline preload="metadata" poster="media/demo-walkthrough-poster.jpg" width="1280" height="720" aria-label="AutoHDR walkthrough, 51 seconds">' +
+      '<source src="media/demo-walkthrough.mp4" type="video/mp4"><source src="media/demo-walkthrough.webm" type="video/webm">' +
+      'Your browser cannot play this video. <a href="media/demo-walkthrough.mp4">Download the MP4</a>.</video>' +
+      '<figcaption>No sound, nothing external: the file sits in this repository (2.0 MB MP4, 1.9 MB WebM).</figcaption></figure>' +
+      '<ol class="nchap">' + [[0, "Home: one listing photo, before and after"], [7, "Edit Photo, HDR task, open the HDR tool"], [11, "3-exposure bracket: Dark -2 EV, Middle 0 EV, Bright +2 EV"], [14, "Try sample bracket (demo sample)"], [17, "Merge 3 exposures, blended on this device"], [19, "Compare the merge with the Middle 0 EV exposure"], [22, "Download the merged JPEG"], [24, "Feed: Weekly #1 and the daily pick"], [28, "Which one would you book? Five pairs"], [31, "Simulated split, photographer and style"], [40, "Request a shoot (demo) from the Leaderboard"], [46, "End"]].map(([t, label]) => '<li><button type="button" data-ch="' + t + '" aria-label="Jump to ' + AH.fmtDur(t) + '">' + AH.fmtDur(t) + '</button><span>' + esc(label) + '</span></li>').join("") + '</ol></section>' +
+
+      '<section class="nsec"><h2>Original vs new</h2>' +
+      '<p>Left is the build that went live on 2027-01-01 (<b>v18, main 8238fef</b>); right is this branch (v19). Every screenshot below is a real capture of both builds at the same viewport.</p>' +
+      '<div class="ncmp">' +
+      '<article class="ncmp-row"><div class="ncmp-pics">' +
+      '<figure><span class="ncmp-tag">Before</span><img src="media/notes/before-phone.jpg" alt="v18 Home at 390 x 664, upload strip cut by the bottom bar" loading="lazy"></figure>' +
+      '<figure><span class="ncmp-tag">After</span><img src="media/notes/after-phone.jpg" alt="v19 Home at 390 x 664, upload strip above the bottom bar" loading="lazy"></figure></div>' +
+      '<h3>Home first view and phone 390 x 664 clearance</h3><p><b>Before:</b> the bottom bar covers 29 px of the upload strip. <b>After:</b> the strip clears the bar on every Create tab (33 px or more), the header + steps aside while the strip is visible, and Home LCP fell from 1940 ms to 1260 ms.</p></article>' +
+      '<article class="ncmp-row"><div class="ncmp-pics">' +
+      '<figure><span class="ncmp-tag">Before</span><img src="media/notes/before-feed.jpg" alt="v18 Feed, lead card photo at 46 percent width with two solid white buttons" loading="lazy"></figure>' +
+      '<figure><span class="ncmp-tag">After</span><img src="media/notes/after-feed.jpg" alt="v19 Feed, lead card photo at 60 percent width with one solid white button and the daily pick" loading="lazy"></figure></div>' +
+      '<h3>Feed CTA clarity</h3><p><b>Before:</b> the lead card photo took 46% of the row and two solid white buttons competed for the click. <b>After:</b> the photo takes 60%, Request a shoot is the single solid white button, and the daily pick sits right under the hero.</p></article>' +
+      '<article class="ncmp-row"><div class="ncmp-pics">' +
+      '<figure><span class="ncmp-tag">Before</span><img src="media/notes/before-tool.jpg" alt="v18 HDR tool with a single photo slot" loading="lazy"></figure>' +
+      '<figure><span class="ncmp-tag">After</span><img src="media/notes/after-tool.jpg" alt="v19 HDR tool with Dark, Middle and Bright EV slots and a merged result" loading="lazy"></figure></div>' +
+      '<h3>3-exposure EV bracket</h3><p><b>Before:</b> the HDR tool took one photo. <b>After:</b> Dark -2 EV, Middle 0 EV and Bright +2 EV slots, a one-click demo sample, a pixel blend on canvas (about 70 ms at 1100 px), a Before/After compare against the Middle exposure, and a real JPEG download.</p></article>' +
+      '<article class="ncmp-row"><div class="ncmp-pics single">' +
+      '<figure><span class="ncmp-tag">New</span><img src="media/notes/after-pick.jpg" alt="Daily pick result: Which one would you book, five pairs, with a Request a shoot demo button" loading="lazy"></figure></div>' +
+      '<h3>Daily pick: Which one would you book?</h3><p>New in v19. Five pairs, your progress kept per day, and a result tied back to hiring. Entry points on Feed and the Leaderboard; the nav stays Create, Feed, My Library.</p></article>' +
+      '</div></section>' +
+
       '<section class="nsec"><h2>Why these decisions</h2>' +
       '<div class="ncols two">' +
       why("One creation bar, four kinds of work", "Someone with 30 listing photos and someone who tapped an ad both start here. Add a photo and it is in the tool, with the price on the button and no account wall.") +
@@ -666,5 +694,13 @@
     root.querySelector("#replay").addEventListener("click", play);
     root.querySelector("#replay").hidden = AH.still();
     play();
+    const vid = root.querySelector("#nvid");
+    root.querySelectorAll("[data-ch]").forEach((b) => b.addEventListener("click", () => {
+      if (!vid) return;
+      vid.scrollIntoView({ block: "center" });
+      vid.currentTime = Number(b.dataset.ch) + 0.05;
+      if (!AH.still()) vid.play().catch(() => {});
+      vid.focus({ preventScroll: true });
+    }));
   };
 })();
