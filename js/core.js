@@ -292,6 +292,8 @@
     return t >= r[0] && t < r[1];
   };
 
+  const RATED_MIN = 10; // a rating count below this does not lead Top rated
+  AH.RATED_MIN = RATED_MIN;
   AH.filterFeed = function (opts) {
     opts = opts || {};
     const q = opts.q ? opts.q.toLowerCase() : "";
@@ -311,7 +313,13 @@
       return true;
     });
     const sort = opts.sort || "top";
-    if (sort === "top") items.sort((a, b) => AH.scoreOf(b) - AH.scoreOf(a) || AH.likesOf(b) - AH.likesOf(a));
+    // Top rated puts the highest rating first. Posts with only a handful of ratings wait behind
+    // well rated ones so a 4.9 from five people cannot sit above a 4.8 from forty.
+    if (sort === "top") items.sort((a, b) => {
+      const ca = AH.ratingCountOf(a), cb = AH.ratingCountOf(b);
+      const fa = ca >= RATED_MIN ? 0 : 1, fb = cb >= RATED_MIN ? 0 : 1;
+      return fa - fb || AH.ratingOf(b) - AH.ratingOf(a) || cb - ca || AH.likesOf(b) - AH.likesOf(a);
+    });
     else if (sort === "loved") items.sort((a, b) => AH.likesOf(b) - AH.likesOf(a));
     else if (sort === "new") items.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
     else if (sort === "rising") items.sort((a, b) => (AH.ratingOf(b) * 100 + AH.likesOf(b) / 50) - (AH.ratingOf(a) * 100 + AH.likesOf(a) / 50));

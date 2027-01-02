@@ -97,7 +97,7 @@
       '<div class="taskbar" role="group" aria-label="What to fix">' + chips + "</div>" +
       '<div class="toolcard"><img class="tc-thumb" src="' + esc(AH.toolThumb(tool)) + '" alt=""><div class="tc-info"><h1>' + esc(tool.title) + "</h1>" +
       '<p>by <button class="linkish" type="button" data-follow-name="' + esc(tool.creator) + '" title="Follow ' + esc(tool.creator) + '">' + esc(tool.creator) + "</button>" +
-      (tool.ratingCount ? '<span class="stars">' + icon("star", "sm") + (Math.round(tool.rating * 10) / 10).toFixed(1) + "<span> (" + tool.ratingCount + ")</span></span>" : "") + "</p>" +
+      (tool.rating ? '<span class="stars">' + icon("star", "sm") + (Math.round(tool.rating * 10) / 10).toFixed(1) + (tool.ratingCount ? "<span> (" + tool.ratingCount + ")</span>" : "") + "</span>" : "") + "</p>" +
       '<p class="tc-price">' + AH.priceText(tool) + "</p></div>" +
       '<div class="tc-links"><a href="#/feed?tool=' + encodeURIComponent(tool.id) + '&time=all">View examples (' + related.length + ")</a>" +
       '<button type="button" data-save-tool="' + esc(tool.id) + '" data-save-off="Save ' + esc(tool.title) + ' to My Library" aria-pressed="' + saved + '"><span data-save-label>' + (saved ? "Saved" : "Save") + "</span></button>" +

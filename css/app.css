@@ -364,6 +364,8 @@ img.lazyin.loaded { opacity: 1; }
 .fbtn:hover { color: var(--ink); border-color: var(--line); }
 .fbtn.on { color: var(--bg); background: var(--ink); border-color: transparent; font-weight: 620; }
 .fbtn .ic { width: 14px; height: 14px; }
+.sort-note { display: flex; align-items: center; gap: 6px; margin: -8px 2px 14px; font-size: 12px; line-height: 16px; color: var(--faint); }
+.sort-note .ic { width: 13px; height: 13px; color: var(--gold); }
 
 .spotlight { display: grid; grid-template-columns: 1.85fr 1fr; gap: 16px; margin-bottom: 24px; }
 .spot-main {

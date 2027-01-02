@@ -122,7 +122,7 @@
     }
     const choose = () => { if (!draft.busy) AH.pickFiles("image/*", true, add); };
     async function samples() {
-      const files = await Promise.all(AH.SAMPLE_RAW.map(async (src, i) => new File([await (await fetch(src)).blob()], "sample-" + (i + 1) + ".jpg", { type: "image/jpeg" })));
+      const files = await Promise.all(AH.SAMPLE_SHOTS.map(async (src, i) => new File([await (await fetch(src)).blob()], "sample-" + (i + 1) + ".jpg", { type: "image/jpeg" })));
       add(files);
     }
     async function start() {

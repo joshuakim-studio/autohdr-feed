@@ -224,6 +224,7 @@
       fbtn("rating", rating === "any" ? "Any rating" : rating + "+ stars", rating !== "any") +
       fbtn("tool", tool ? tool.title.slice(0, 22) + (tool.title.length > 22 ? "..." : "") : "All tools", !!tool) +
       "</div></div>" +
+      (sort === "top" ? '<p class="sort-note">' + icon("star", "sm") + "<span>Top rated shows posts with " + AH.RATED_MIN + " or more ratings first.</span></p>" : "") +
       (chips.length ? '<div class="active-chips">' + chips.join("") + "</div>" : "") + spotHTML +
       '<div class="feed-layout"><div class="feed-grid">' +
       (items.length
@@ -248,7 +249,7 @@
       const opts = (list, cur) => list.map(([value, label]) => ({ label, value, active: cur === value }));
       if (which === "time") AH.openSheet({ title: "Time range", options: opts(["today", "week", "month", "all"].map((v) => [v, AH.WINDOW_LABEL[v]]), time), onPick: go });
       if (which === "rating") AH.openSheet({ title: "Minimum rating", options: opts([["any", "Any rating"], ["4.5", "4.5 stars and up"], ["4.0", "4.0 stars and up"], ["3.5", "3.5 stars and up"]], rating), onPick: go });
-      if (which === "sort") AH.openSheet({ title: "Sort by", options: opts([["top", "Top rated"], ["loved", "Most loved"], ["new", "Newest"]], sort), onPick: go });
+      if (which === "sort") AH.openSheet({ title: "Sort by", options: opts([["top", "Top rated"], ["loved", "Most loved"], ["new", "Newest"]], sort).map((o) => (o.value === "top" ? Object.assign(o, { sub: "Highest rating first, " + AH.RATED_MIN + " or more ratings ahead" }) : o)), onPick: go });
       if (which === "tool") AH.openSheet({
         title: "Made with tool", searchable: "Search tools", onPick: go,
         options: [{ label: "All tools", value: "", active: !toolId }].concat(AH.toolsList.slice().sort((a, c) => (c.feedCount || 0) - (a.feedCount || 0))

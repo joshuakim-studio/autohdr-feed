@@ -78,7 +78,7 @@
 
   // ---------- visitor files ----------
   const UNREADABLE = "This browser cannot open that file. Add a JPG, PNG or MP4.";
-  const RAW = "This browser cannot open RAW files. Add a JPG or PNG.", isRaw = (f) => /\.(cr2|cr3|crw|nef|nrw|arw|dng|raf|rw2|orf|pef|srw|3fr|iiq|raw)$/i.test(f.name || "");
+  const RAW_MSG = "This browser cannot open RAW files. Add a JPG, PNG or WebP.", isRaw = (f) => /\.(cr2|cr3|crw|nef|nrw|arw|dng|raf|rw2|orf|pef|srw|3fr|iiq|raw)$/i.test(f.name || "");
   // Some systems give a file no type, so its name decides then.
   const EXT = { image: /\.(jpe?g|png|webp|gif|avif|hei[cf]|tiff?|bmp)$/i, video: /\.(mp4|m4v|mov|webm|mkv|avi)$/i, audio: /\.(mp3|m4a|wav|aac)$/i };
   AH.fileKind = (f) => (f.type ? f.type.split("/")[0] : isRaw(f) ? "image" : Object.keys(EXT).find((k) => EXT[k].test(f.name)) || "");
@@ -100,7 +100,7 @@
       const c = canvasOf(Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       return { kind: "photo", url: await toUrl(c), name: file.name };
-    } catch (e) { throw isRaw(file) ? new Error(RAW) : e; } finally { URL.revokeObjectURL(raw); }
+    } catch (e) { throw isRaw(file) ? new Error(RAW_MSG) : e; } finally { URL.revokeObjectURL(raw); }
   };
   // Video: kept as is, plus its real length and a frame to use as the poster.
   AH.readVideo = function (file) {

@@ -26,7 +26,7 @@
   };
 
   // Unedited photos from the starter kit, for visitors without a camera card at hand.
-  AH.SAMPLE_RAW = [
+  AH.SAMPLE_SHOTS = [
     "assets/images/models/raw-to-edit-cards/kasl-card-before.jpg",
     "assets/images/models/hover/example-0589.webp",
     "assets/images/models/raw-to-edit-cards/example-0615.jpg",
