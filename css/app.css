@@ -369,7 +369,7 @@ img.lazyin.loaded { opacity: 1; }
 
 
 /* Feed winner: this week's leaderboard number 1 by recreates, one large photo and a hire request. */
-.win { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); margin: 0 0 24px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+.win { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 60%); margin: 0 0 24px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
 .win-open { display: block; grid-column: 2; grid-row: 1; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--field); cursor: zoom-in; min-width: 0; }
 .win-img { display: block; width: 100%; height: 100%; min-height: 470px; max-height: 540px; object-fit: cover; object-position: 50% 40%; }
 .win-open:hover .win-img { filter: brightness(1.04); }
@@ -787,15 +787,26 @@ button.avatar.me { border: 0; cursor: pointer; font-family: inherit; }
   /* Phone tool page: result, title, inputs, then one bottom bar. The empty space right of the
      title is where a face cam sits in a vertical recording. */
 
-  .feed-controls { position: static; margin: 0 -14px 12px; padding: 9px 14px; flex-direction: column; align-items: stretch; gap: 8px; overflow: visible; }
-  .feed-controls .seg { width: max-content; max-width: 100%; }
+  /* Phone feed: a tighter head and winner card keep Request a shoot above the bottom bar. */
+  .feed-controls { position: static; margin: 0 -14px 10px; padding: 7px 14px; flex-direction: column; align-items: stretch; gap: 6px; overflow: visible; }
+  .feed-controls .seg { width: max-content; max-width: 100%; padding: 3px; }
+  .feed-controls .seg a { min-height: 32px; padding: 0 11px; }
   .feed-controls .filters { overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .feed-controls .filters::-webkit-scrollbar { display: none; }
+  .feed-controls .fbtn { padding: 6px 9px; }
+  .sort-note { margin: -4px 2px 10px; }
   .win { grid-template-columns: minmax(0, 1fr); margin: 0 0 16px; border-radius: 14px; }
   .win-open { grid-column: auto; grid-row: auto; border-left: 0; }
-  .win-img { height: auto; aspect-ratio: 3 / 2; min-height: 0; max-height: none; object-position: 50% 38%; }
-  .win-body { grid-column: auto; grid-row: auto; padding: 16px 18px 18px; gap: 7px; }
-  .win-title { font-size: 27px; }
+  .win-img { height: auto; aspect-ratio: 16 / 9; min-height: 0; max-height: none; object-position: 50% 38%; }
+  .win-body { grid-column: auto; grid-row: auto; padding: 12px 14px 14px; gap: 5px; }
+  .win-kicker { gap: 6px; font-size: 12px; }
+  .win-title { font-size: 24px; line-height: 1.05; }
+  .win-who-row { gap: 4px 10px; font-size: 13px; }
+  .win-who { font-size: 14px; }
+  .win-who .avatar { width: 24px; height: 24px; font-size: 11px; }
+  .win-line { font-size: 13px; line-height: 19px; }
+  .win-act { margin-top: 2px; gap: 6px; }
+  .win-act .btn { min-height: 40px; padding: 0 9px; font-size: 14px; }
   .win-fine { display: none; } /* the Demo data tag stays; the long note lives on the leaderboard page */
   .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .ed-grid .fcard:nth-child(5n+1) { grid-column: span 2; }
@@ -859,6 +870,22 @@ button.avatar.me { border: 0; cursor: pointer; font-family: inherit; }
   body.is-tool #hdrTask { flex: 0 1 auto; overflow: hidden; }
   body.is-tool #hdrTask span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.is-tool .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+/* Short phones (iPhone SE, or Safari with the address bar showing): keep the first action above the bottom bar. */
+@media (max-width: 760px) and (max-height: 740px) {
+  main { padding-top: 6px; }
+  .feed-controls { margin-bottom: 8px; padding: 5px 14px; gap: 5px; }
+  .feed-controls .seg a { min-height: 30px; }
+  .feed-controls .fbtn { padding: 5px 9px; }
+  .sort-note { margin: -2px 2px 8px; }
+  .win-img { aspect-ratio: 2 / 1; }
+  .win-body { padding: 8px 14px 10px; gap: 4px; }
+  .win-kicker { line-height: 18px; }
+  .win-kicker .lb-tag { padding: 1px 7px; line-height: 16px; }
+  .win-who-row { line-height: 18px; }
+  .win-act { gap: 5px; }
+  .win-act .btn { padding: 0 9px; }
+  .win-line { display: none; } /* photo, title, who row and actions carry the card on short phones */
 }
 @media (min-width: 761px) { .hdr-btn { display: none !important; } .hdr-back { height: 36px; width: 36px; } }
 
