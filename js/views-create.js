@@ -286,7 +286,7 @@
       if (mode === "listing") return form.add(files);
       if (mode === "photo" && files.length > 1) { setMode("listing"); AH.setHash("#/?mode=listing"); body.querySelector(".cb-drop").focus({ preventScroll: true }); return form.add(files); }
       const to = target(), extra = to.one ? files.length - 1 : 0;
-      if (extra) AH.toast(to.name + " takes 1 " + to.one + ". " + extra + (extra === 1 ? " was" : " were") + " left out.", "info");
+      if (extra) AH.toast("This tool takes 1 " + to.one + ". " + extra + (extra === 1 ? " was" : " were") + " left out.", "info");
       AH.handoff = { toolId: to.tool.id, files: to.one ? files.slice(0, 1) : files };
       location.hash = AH.toolHref(to.tool.id);
     }

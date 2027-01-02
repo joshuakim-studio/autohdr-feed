@@ -77,7 +77,9 @@
 .cb-drop:active { transform: translateY(1px); }
 .cb-drop-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: var(--action); color: var(--bg); }
 .cb-drop-ic .ic { width: 20px; height: 20px; }
-.cb-drop[data-kind="more"] .cb-drop-ic { background: var(--field-2); color: var(--ink); } /* now the white Edit button leads */
+.cb-drop[data-kind="more"] .cb-drop-ic { background: var(--field-2); color: var(--soft); } /* now the white Edit button leads */
+.cb-drop[data-kind="more"] .cb-drop-text b, .cb-drop[data-kind="more"] .cb-drop-text u { color: var(--soft); font-weight: 550; }
+.cb-drop[data-kind="more"] .cb-drop-text u { text-decoration: none; } /* not a link: the whole strip is the button */
 .cb-drop-text { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 20px; color: var(--soft); }
 .cb-drop-text b, .cb-drop-text u { font-weight: 620; color: var(--ink); }
 .cb-drop-text u { text-decoration-thickness: 1px; text-underline-offset: 3px; }
@@ -269,7 +271,8 @@ body.is-home .foot { max-width: 1320px; margin: 56px auto 0; }
   .cb-drop-text { font-size: 14px; line-height: 18px; white-space: nowrap; flex-shrink: 0; }
   .cb-drop-hint { padding-right: 4px; font-size: 13px; }
   .hero.compact { min-height: 0; }
-  .hero.compact .hero-in { margin-top: 0; padding: 12px 12px 0; }
+  .hero.compact .hero-in { width: 100%; max-width: none; margin: 0; padding: 12px 12px 0; }
+  .hero.compact .cbar { padding: 8px; } /* Presets & Models keeps the same strip width as the other tabs */
   .home-sec, .catalog { padding: 16px 12px 0; }
   .fgrid, .chain ol { grid-template-columns: minmax(0, 1fr); }
   .chain ol { gap: 16px; }

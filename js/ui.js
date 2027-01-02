@@ -260,11 +260,11 @@
   // Views handle [data-dropopen], so a press opens one picker only.
   const DROP_COPY = {
     photo: () => ({ what: "photos", tap: "Upload photos", hint: ["1 photo or a whole listing", ""] }),
-    listing: () => ({ what: "listing photos", tap: "Upload listing photos", hint: ["Up to " + AH.lib.limits.batch + " photos", "Up to " + AH.lib.limits.batch] }),
+    listing: () => ({ what: "listing photos", tap: "Upload photos", hint: ["Up to " + AH.lib.limits.batch + " photos", "Up to " + AH.lib.limits.batch] }),
     more: () => ({ tap: "Add more photos" }),
     video: () => ({ what: "photos", tap: "Upload photos" }),
-    clip: () => ({ what: "a video clip", tap: "Upload a video clip" }),
-    all: (tool) => ({ what: "a photo", tap: "Upload a photo", hint: ["1 photo, opens in " + tool, "Opens in " + tool] }),
+    clip: () => ({ what: "a video clip", tap: "Upload video" }),
+    all: (tool) => ({ what: "a photo", tap: "Upload photos", hint: ["1 photo, opens in " + tool, "Opens in " + tool] }),
   };
   // A wide screen can be dropped on; a narrow one gets the short words.
   const both = (wide, narrow) => (wide === narrow ? wide : '<span class="cb-drop-wide">' + wide + '</span><span class="cb-drop-narrow">' + narrow + "</span>");
