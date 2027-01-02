@@ -161,32 +161,33 @@
       return "#/feed" + s + (o.time === "all" ? (s ? "&" : "?") + "time=all" : "");
     };
 
-    const topWeek = AH.filterFeed({ time: "week", sort: "top" })[0];
-    const showSpot = !!topWeek && time === "week" && sort === "top" && !toolId && rating === "any" && !fresh && !challenge && kind === "all" && !q.q;
-    const items = AH.filterFeed({ kind, time, rating, tool: toolId, sort, fresh, challenge, q: q.q || "" }).filter((it) => !showSpot || it.id !== topWeek.id);
-    AH.postOrder = (showSpot ? [topWeek] : []).concat(items).map((it) => it.id);
+    // The weekly leaderboard number 1 by recreates leads the feed: one large photo, their name, and a hire request.
+    const winBoard = AH.holder({ range: "week" });
+    const winWork = winBoard ? AH.worksOf(winBoard.name, { range: "week" })[0] || null : null;
+    const winId = winWork ? winWork.id : null;
+    const showWin = !!winBoard && !!winWork && time === "week" && sort === "top" && !toolId && rating === "any" && !fresh && !challenge && kind === "all" && !q.q;
+    const items = AH.filterFeed({ kind, time, rating, tool: toolId, sort, fresh, challenge, q: q.q || "" }).filter((it) => !showWin || it.id !== winId);
+    AH.postOrder = (showWin ? [winId] : []).concat(items).map((it) => it.id);
 
     const fbtn = (key, value, active, ic) => '<button class="fbtn ' + (active ? "on" : "") + '" type="button" data-filter="' + key + '">' + (ic ? icon(ic, "sm") : "") + "<span>" + esc(value) + "</span>" + icon("chevronDown", "sm") + "</button>";
 
-    let spotHTML = "";
-    if (showSpot) {
-      const tt = topWeek.toolId ? AH.tool(topWeek.toolId) : null;
-      const rising = AH.filterFeed({ time: "today", sort: "rising" }).filter((x) => x.id !== topWeek.id).slice(0, 2);
-      spotHTML = '<section class="spotlight" aria-label="Weekly spotlight">' +
-        '<div class="spot-main" data-open="' + esc(topWeek.id) + '">' +
-        '<img class="spot-bg" src="' + esc(AH.mediaThumb(topWeek).src) + '" alt=""><div class="spot-grad"></div>' +
-        '<div class="spot-body"><span class="spot-kicker">' + icon("crown", "sm") + "Weekly #1, closes in " + AH.cdHTML("week") + "</span>" +
-        '<h2><a href="#/post/' + encodeURIComponent(topWeek.id) + '">' + esc(tt ? tt.title : topWeek.title) + "</a></h2>" +
-        '<div class="spot-meta">' + AH.avatarHTML(topWeek.author) + "<span>" + esc(topWeek.author) + ", " + AH.likesOf(topWeek).toLocaleString("en-US") + " likes</span></div>" +
-        '<div class="spot-actions">' + (topWeek.kind === "shoot"
-          ? '<a class="btn sm" href="#/post/' + encodeURIComponent(topWeek.id) + '">Open shoot</a>'
-          : '<a class="btn sm" href="#/t/' + encodeURIComponent(topWeek.toolId) + "?recreate=" + encodeURIComponent(topWeek.id) + '">' + icon("wand", "sm") + "Recreate</a>") +
-        "</div></div></div>" +
-        '<div class="spot-side">' + rising.map((r) => {
-          const rt = r.toolId ? AH.tool(r.toolId) : null;
-          return '<button class="spot-mini" type="button" data-open="' + esc(r.id) + '"><span class="sm-thumb"><img src="' + esc(AH.mediaThumb(r).src) + '" alt=""></span>' +
-            '<span><span class="sm-k">New today</span><span class="sm-t">' + esc(rt ? rt.title : r.title) + '</span><span class="sm-s">' + esc(r.author) + ", " + AH.timeAgo(r.publishedAt) + "</span></span></button>";
-        }).join("") + "</div></section>";
+    let winHTML = "";
+    if (showWin) {
+      const it = AH.feedItem(winId) || {}, t = it.toolId ? AH.tool(it.toolId) : null;
+      const title = winWork.title || (t ? t.title : "Photo");
+      const rec = AH.recreatesOf(it);
+      winHTML = '<section class="win" aria-label="This week\'s most recreated photo">' +
+        '<button class="win-open" type="button" data-open="' + esc(winId) + '" aria-label="Open ' + esc(title) + " by " + esc(winBoard.name) + '">' +
+        '<img class="win-img" src="' + esc(winWork.src) + '" alt="' + esc(title) + " by " + esc(winBoard.name) + '" loading="eager" fetchpriority="high" decoding="async"></button>' +
+        '<div class="win-body">' +
+        '<span class="win-kicker">' + icon("crown", "sm") + 'Weekly #1 by recreates <span class="lb-tag">Demo data</span></span>' +
+        '<h2 class="win-title">' + esc(title) + "</h2>" +
+        '<div class="win-who-row"><a class="win-who" href="#/u/' + encodeURIComponent(winBoard.name) + '">' + AH.avatarHTML(winBoard.name) + "<span>" + esc(winBoard.name) + "</span></a>" +
+        '<span class="win-fact"><b>' + AH.fmtNum(winBoard.recreates) + "</b> recreates this week, number 1 on the board</span></div>" +
+        '<p class="win-line">' + esc(winBoard.name) + "'s most recreated photo of the week, with <b>" + AH.fmtNum(rec) + "</b> recreates of its own.</p>" +
+        '<div class="win-act">' + AH.hireBtn(winBoard.name, "white") + '<a class="btn" href="#/leaders">Weekly board</a></div>' +
+        '<p class="win-fine">Demo data: recreates are estimated from sample likes and ratings. Board closes in ' + AH.cdHTML("week") + ".</p>" +
+        "</div></section>";
     }
 
     const chips = [];
@@ -201,7 +202,7 @@
       "<p>" + (AH.challenge.done() ? "You are in. See who else entered." : "Post a twilight or sunset look for +" + AH.challenge.xp + " XP. Ends in " + AH.cdHTML("day")) + "</p>" +
       '<div class="row"><a class="btn sm" href="#/t/preset-pink-silk">Make one</a><a href="' + href({ time: "today", sort: "new", fresh: "", kind: "all", challenge: "1", tool: "", rating: "any" }) + '">See entries</a></div></div>';
 
-    const first = showSpot ? AH.newcomerPosts().slice(0, 8) : [];
+    const first = showWin ? AH.newcomerPosts().slice(0, 8) : [];
     const laneHTML = first.length
       ? '<section class="lane" aria-label="First posts"><div class="lane-head"><h2>First posts</h2><p>New photographers stay here until their fourth post.</p></div><div class="mw-strip">' + daily + first.map(AH.miniCardHTML).join("") + "</div></section>"
       : "";
@@ -210,9 +211,11 @@
       AH.leaderboard("week").slice(0, 5).map((c, i) => '<a class="rrow" href="#/u/' + encodeURIComponent(c.name) + '"><span class="rrank">' + (i + 1) + "</span>" + AH.avatarHTML(c.name) +
         '<span class="rname">' + esc(c.name) + '</span><span class="rpts">' + c.recreates.toLocaleString("en-US") + " rec</span></a>").join("") + "</div>" + daily + "</aside>";
 
-    const PAGE = phone ? 8 : 18, SPLIT = first.length ? (phone ? 3 : 6) : 0;
-    const card = (it) => fcardHTML(it, { win: topWeek && it.id === topWeek.id, isNew: AH.inWindow(it, "today") });
-    const cols = (list) => (list.length ? '<div class="fcols">' + list.map(card).join("") + "</div>" : "");
+    // Mixed sizes with one predictable order: the card grid is laid out row by row, so what a
+    // keyboard or a screen reader meets is exactly the order the eye reads from left to right.
+    const PAGE = phone ? 10 : 20;
+    const card = (it) => fcardHTML(it, { win: !!winId && it.id === winId, isNew: AH.inWindow(it, "today") });
+    const grid = (list) => (list.length ? '<div class="ed-grid">' + list.map(card).join("") + "</div>" : "");
 
     root.innerHTML =
       '<div class="comm-head">' + switchHTML("feed", "Live Feed") + '<a class="btn white" href="#/publish">Publish your work</a></div>' +
@@ -225,19 +228,20 @@
       fbtn("tool", tool ? tool.title.slice(0, 22) + (tool.title.length > 22 ? "..." : "") : "All tools", !!tool) +
       "</div></div>" +
       (sort === "top" ? '<p class="sort-note">' + icon("star", "sm") + "<span>Top rated shows posts with " + AH.RATED_MIN + " or more ratings first.</span></p>" : "") +
-      (chips.length ? '<div class="active-chips">' + chips.join("") + "</div>" : "") + spotHTML +
-      '<div class="feed-layout"><div class="feed-grid">' +
+      (chips.length ? '<div class="active-chips">' + chips.join("") + "</div>" : "") + winHTML +
+      '<div class="feed-grid">' +
       (items.length
-        ? cols(items.slice(0, SPLIT)) + laneHTML + cols(items.slice(SPLIT, PAGE)) + '<button class="btn more" type="button" id="more" hidden></button>'
+        ? grid(items.slice(0, PAGE)) + '<button class="btn more" type="button" id="more" hidden></button>'
         : '<div class="empty"><h2>Nothing here yet</h2><p>Try a wider time range, or post the first one.</p><a class="btn" href="#/feed">Reset filters</a></div>') +
-      "</div>" + railHTML + "</div>";
+      "</div>" +
+      '<div class="feed-below">' + laneHTML + railHTML + "</div>";
 
     bindFeed(root);
     let shown = Math.min(PAGE, items.length);
     const more = root.querySelector("#more");
     const drawMore = () => { if (!more) return; const left = items.length - shown; more.hidden = left <= 0; more.textContent = "Show " + Math.min(PAGE, left) + " more"; };
     if (more) more.addEventListener("click", () => {
-      more.insertAdjacentHTML("beforebegin", cols(items.slice(shown, shown + PAGE)));
+      more.insertAdjacentHTML("beforebegin", grid(items.slice(shown, shown + PAGE)));
       bindFeed(more.previousElementSibling);
       shown = Math.min(items.length, shown + PAGE);
       drawMore();
