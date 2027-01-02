@@ -331,6 +331,13 @@ body.is-home .foot { max-width: 1320px; margin: 56px auto 0; }
   .hero h1:not(.sr) { margin-bottom: 6px; }
   .hero:not(.compact) .cbar { padding: 6px; }
   .cb-body:not(:empty) { margin-top: 6px; }
+  /* Full Listing carries the most controls, so its preview goes wider and the form tightens. */
+  .hero[data-mode="listing"] .hero-frame { aspect-ratio: 5 / 2; }
+  .hero[data-mode="listing"] .bf-row { margin-top: 4px; gap: 4px; }
+  .hero[data-mode="listing"] .bf-picked:empty { display: none; }
+  .hero[data-mode="listing"] .bf-name .flabel { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hero[data-mode="listing"] .bf-name .inp { min-height: 40px; }
+  .hero[data-mode="listing"] .bf-go .btn { min-height: 40px; }
 }
 
 /* ---------- My Library ---------- */

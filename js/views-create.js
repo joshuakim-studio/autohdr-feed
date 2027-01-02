@@ -206,6 +206,7 @@
     }
     function setMode(next) {
       mode = next;
+      hero.dataset.mode = mode;
       const all = mode === "all";
       root.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
       hero.classList.toggle("compact", all);
