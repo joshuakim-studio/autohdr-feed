@@ -218,7 +218,7 @@
     const grid = (list) => (list.length ? '<div class="ed-grid">' + list.map(card).join("") + "</div>" : "");
 
     root.innerHTML =
-      '<div class="comm-head">' + switchHTML("feed", "Live Feed") + '<a class="btn" href="#/publish">Publish your work</a></div>' +
+      '<div class="comm-head">' + switchHTML("feed", "Live Feed") + '<a class="btn comm-pub" href="#/publish" aria-label="Publish your work"><span class="pub-long" aria-hidden="true">Publish your work</span><span class="pub-short" aria-hidden="true">Publish</span></a></div>' +
       '<div class="feed-controls"><nav class="seg" aria-label="Feed type">' +
       [["all", "All"], ["photo", "Photos"], ["video", "Videos"], ["shoot", "Shoots"]].map(([k, l]) => '<a href="' + href({ kind: k }) + '" class="' + (kind === k ? "active" : "") + '"' + (kind === k ? ' aria-current="true"' : "") + ">" + l + "</a>").join("") + "</nav>" +
       '<div class="filters">' +

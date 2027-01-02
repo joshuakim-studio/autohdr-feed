@@ -208,7 +208,7 @@
       mode = next;
       hero.dataset.mode = mode;
       const all = mode === "all";
-      root.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+      root.querySelectorAll("button[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
       hero.classList.toggle("compact", all);
       const h1 = root.querySelector("#homeTitle");
       h1.textContent = all ? "All tools" : "Edit your listing in seconds.";
