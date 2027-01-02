@@ -18,6 +18,7 @@
 .tilerow::-webkit-scrollbar { display: none; }
 .tilerow .ptile { scroll-snap-align: start; }
 .tilerow .ptile:focus-visible { outline-offset: -2px; }
+.tilerow .ptile img { aspect-ratio: 2 / 1; } /* shorter tiles keep the control bar tight */
 .tilegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
 .tilegrid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
@@ -45,9 +46,10 @@
 .drawer.right .sheet-body { display: flex; flex-direction: column; flex: 1; padding: 0; overflow: hidden; }
 
 /* ---------- Create home ---------- */
-.hero { position: relative; height: clamp(640px, calc(100svh - 120px), 900px); background: var(--panel); overflow: hidden; }
+.hero { position: relative; height: clamp(760px, calc(100svh - var(--hdr-h)), 900px); background: var(--panel); overflow: hidden; }
 .hero-frame { position: absolute; inset: 0; }
 .hero-frame .cmp, .hero-frame .cmp-solo { height: 100%; aspect-ratio: auto; }
+.hero-frame .cmp-img { object-position: 50% 40%; } /* keeps the whole house above the control panel */
 .hero-frame .cmp-tag { top: 16px; bottom: auto; }
 .hero-frame.over, .hero.over .hero-frame { outline: 2px solid var(--accent); outline-offset: -2px; }
 .hero.over .cbar { border-color: var(--accent); }
@@ -57,25 +59,26 @@
 .dropveil .ic { width: 24px; height: 24px; color: var(--accent); }
 .hero-video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hero-pause { position: absolute; top: 16px; right: 16px; background: var(--scrim); }
-.hero-in { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 160px max(24px, calc((100% - 1120px) / 2)) 20px; background: linear-gradient(transparent, rgba(15, 17, 19, 0.34) 70px, rgba(15, 17, 19, 0.78) 160px); pointer-events: none; } /* the shade keeps the headline readable on any photo */
+.hero-in { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 140px max(24px, calc((100% - 1120px) / 2)) 18px; background: linear-gradient(transparent, rgba(15, 17, 19, 0.34) 70px, rgba(15, 17, 19, 0.78) 160px); pointer-events: none; } /* the shade keeps the headline readable on any photo */
 .hero-in > .cbar { pointer-events: auto; }
-.hero h1:not(.sr) { margin: 0 0 16px; font-size: 44px; line-height: 48px; font-weight: 620; letter-spacing: -0.03em; }
-.cbar { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.cb-modes { display: flex; gap: 4px; }
-.cb-modes button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--soft); font: inherit; font-size: 14px; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.hero h1:not(.sr) { margin: 0 0 10px; font-size: 40px; line-height: 44px; font-weight: 620; letter-spacing: -0.03em; }
+.cbar { padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.cb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cb-modes { display: flex; gap: 4px; min-width: 0; }
+.cb-modes button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--soft); font: inherit; font-size: 14px; font-weight: 550; white-space: nowrap; cursor: pointer; }
 .cb-modes button:hover { color: var(--ink); }
 .cb-modes button[aria-pressed="true"] { background: var(--field); color: var(--ink); }
 .cb-modes .short { display: none; }
-.cb-body:not(:empty) { margin-top: 12px; }
-.cb-act { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
-.cb-tool { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; font-weight: 550; text-decoration: none; }
+.cb-body:not(:empty) { margin-top: 8px; }
+.cb-tool { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-height: 36px; min-width: 0; margin-left: auto; padding-left: 8px; overflow: hidden; font-size: 13px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.cb-tool > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cb-tool:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* The upload strip in the Create bar. The whole strip is the button, so the white icon is its only solid part. */
-.cb-drop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 8px; padding: 8px 10px 8px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
+.cb-drop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; margin-top: 6px; padding: 6px 10px 6px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
 .cb-drop:hover, .cb-drop.is-dragover { border-color: var(--accent); background: var(--field-2); }
 .cb-drop:active { transform: translateY(1px); }
-.cb-drop-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: var(--action); color: var(--bg); }
+.cb-drop-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: var(--action); color: var(--bg); }
 .cb-drop-ic .ic { width: 20px; height: 20px; }
 .cb-drop[data-kind="more"] .cb-drop-ic { background: var(--field-2); color: var(--soft); } /* now the white Edit button leads */
 .cb-drop[data-kind="more"] .cb-drop-text b, .cb-drop[data-kind="more"] .cb-drop-text u { color: var(--soft); font-weight: 550; }
@@ -251,20 +254,21 @@ body.is-home .foot { max-width: 1320px; margin: 56px auto 0; }
   .dlg[open], .drawer.left[open], .drawer.right[open] { align-items: flex-end; justify-content: center; }
   .dlg .sheet-panel, .drawer .sheet-panel, .drawer.right .sheet-panel { width: 100%; height: auto; max-height: 86dvh; border-width: 1px 0 0; border-radius: 12px 12px 0 0; padding-bottom: env(safe-area-inset-bottom); }
 
-  .hero { display: flex; flex-direction: column; height: auto; min-height: clamp(520px, calc(100svh - 136px), 720px); background: none; }
-  .hero-frame { position: relative; inset: auto; flex: 1 0 200px; min-height: 0; }
+  .hero { display: flex; flex-direction: column; height: auto; min-height: 0; background: none; }
+  .hero-frame { position: relative; inset: auto; flex: none; width: 100%; aspect-ratio: 4 / 3; min-height: 0; }
   .hero-frame .cmp, .hero-frame .cmp-solo, .hero-video { position: absolute; inset: 0; }
-  .hero-in { position: relative; margin-top: -116px; padding: 72px 12px 0; background: linear-gradient(transparent, rgba(15, 17, 19, 0.86) 72px, var(--bg) 116px); }
-  .hero h1:not(.sr) { margin: 0 4px 12px; font-size: 28px; line-height: 32px; text-wrap: balance; }
+  .hero-frame .cmp-img { object-position: 50% 45%; }
+  .hero-in { position: relative; margin-top: 0; padding: 14px 12px 0; background: none; }
+  .hero h1:not(.sr) { margin: 0 4px 10px; font-size: 26px; line-height: 30px; text-wrap: balance; }
   .cbar { padding: 8px; }
-  .cb-modes { gap: 2px; }
+  .cb-head { flex-wrap: wrap; gap: 0; }
+  .cb-modes { gap: 2px; flex-basis: 100%; }
   .cb-modes button { flex: 1; min-height: 44px; padding: 0 4px; }
   .cb-modes .long { display: none; }
   .cb-modes .short { display: inline; }
   .cb-body:not(:empty) { margin-top: 8px; }
-  .tilerow { grid-auto-columns: 92px; margin-right: -8px; padding-right: 8px; }
-  .cb-act { flex-direction: column; align-items: stretch; gap: 4px; margin-top: 4px; }
-  .cb-tool { min-height: 40px; }
+  .tilerow { grid-auto-columns: 96px; gap: 8px; margin-right: -8px; padding-right: 8px; }
+  .cb-tool { flex-basis: 100%; min-height: 36px; margin-left: 0; padding-left: 6px; }
   .cb-drop { min-height: 52px; gap: 10px; margin-top: 6px; padding: 6px 8px 6px 10px; }
   .cb-drop-ic { width: 32px; height: 32px; }
   .cb-drop-ic .ic { width: 18px; height: 18px; }

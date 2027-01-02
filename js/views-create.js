@@ -125,6 +125,7 @@
   const SORTS = [["top", "Highest rated"], ["used", "Most used"], ["az", "A to Z"]];
   const picked = { photo: "twilight", video: "clips" }; // the task last chosen in each mode, for this visit
   let leaveHome = null;
+  let swept = false; // the arrival sweep plays once per visit, not on every render
 
   V.home = function (root) {
     if (leaveHome) leaveHome();
@@ -136,11 +137,14 @@
     root.innerHTML = '<section class="hero" id="hero"><div class="hero-frame" id="heroFrame"></div>' +
       '<div class="dropveil" id="dropVeil" hidden aria-hidden="true"><div><span class="ic" data-ic="upload"></span><b>Drop photos to start</b></div></div>' +
       '<div class="hero-in"><h1 id="homeTitle"></h1><div class="cbar" id="createBar">' +
-      '<div class="cb-modes" role="group" aria-label="What to make">' + AH.MODES.map((m) => '<button type="button" data-mode="' + m.id + '"><span class="long">' + esc(m.label) + '</span><span class="short">' + esc(m.short) + "</span></button>").join("") + "</div>" +
+      '<div class="cb-head"><div class="cb-modes" role="group" aria-label="What to make">' + AH.MODES.map((m) => '<button type="button" data-mode="' + m.id + '"><span class="long">' + esc(m.label) + '</span><span class="short">' + esc(m.short) + "</span></button>").join("") + "</div>" +
+      '<a class="cb-tool" href="#/"><span></span>' + icon("arrowRight", "sm") + "</a></div>" +
       '<div class="cb-body" id="cbBody"></div></div></div></section>' +
       '<div id="catalog"></div><div id="below">' + belowHTML() + "</div>";
-    const hero = root.querySelector("#hero"), frame = root.querySelector("#heroFrame"), body = root.querySelector("#cbBody"), catalog = root.querySelector("#catalog"), below = root.querySelector("#below");
-    let cmp = null, shown = "", form = null;
+    const hero = root.querySelector("#hero"), frame = root.querySelector("#heroFrame"), body = root.querySelector("#cbBody"), bar = root.querySelector("#createBar"), catalog = root.querySelector("#catalog"), below = root.querySelector("#below");
+    let cmp = null, shown = "", form = null, sweepHalt = null;
+    // The first photo on arrival plays one slow before to after sweep, starting on the original photo.
+    let sweepPending = !swept && !AH.still();
     // The + starts hidden and only moves once the watcher below has reported, so it does not blink on arrival.
     document.body.classList.add("strip-in-view");
     document.body.classList.remove("strip-watched");
@@ -165,7 +169,7 @@
         return;
       }
       const two = o.before && o.before !== o.after;
-      frame.innerHTML = AH.compareHTML({ before: two ? o.before : null, after: o.after, alt: o.alt, beforeAlt: "The original photo", eager: true, tags: o.tags, pos: 50 });
+      frame.innerHTML = AH.compareHTML({ before: two ? o.before : null, after: o.after, alt: o.alt, beforeAlt: "The original photo", eager: true, tags: o.tags, pos: o.pos == null ? 50 : o.pos });
       cmp = two ? AH.initCompare(frame) : null;
     }
     const pairPicture = (tool) => { const p = AH.heroPair(tool); return { before: p.before, after: p.after, alt: tool.title + " result" }; };
@@ -174,17 +178,18 @@
     const leadOf = (task) => AH.tool(AH.GROUPS.find((g) => g.id === task).tools[0]);
     const takesClip = (tool) => tool.inputMode !== "shoot" && (tool.ports || []).length > 0 && tool.ports.every((p) => p.kind === "video");
     function drawTask() {
-      const task = picked[mode], tool = leadOf(task), link = body.querySelector(".cb-tool");
+      const task = picked[mode], tool = leadOf(task), link = bar.querySelector(".cb-tool");
       body.querySelectorAll("[data-task]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.task === task));
       link.href = AH.toolHref(tool.id);
       link.firstElementChild.textContent = tool.title + ", " + AH.priceText(tool);
-      if (mode === "photo") return picture(pairPicture(tool));
+      if (mode === "photo") return picture(Object.assign(pairPicture(tool), { pos: sweepPending ? 100 : 50 }));
       AH.setDropzone(body.querySelector(".cb-drop"), takesClip(tool) ? "clip" : "video");
       picture({ video: tool.video, poster: tool.poster, alt: tool.title + " example" });
     }
     function drawBody() {
       form = null;
       body.className = "cb-body";
+      bar.querySelector(".cb-tool").hidden = mode === "listing" || mode === "all";
       if (mode === "listing") {
         form = AH.batchForm(body, { look: q.look, drop: true, onChange: (d) => {
           if (d.photos.length) picture({ before: "", after: d.photos[0].url, alt: d.photos[0].name, tags: false });
@@ -196,7 +201,6 @@
       const video = mode === "video";
       body.innerHTML = '<div class="tilerow" role="group" aria-label="' + (video ? "Kind of video" : "What to fix") + '">' +
         AH.tilesHTML(AH.groupsIn(mode).map((g) => { const t = AH.tool(g.tools[0]); return { id: g.id, label: g.label, sub: video ? AH.needText(t) : "", img: AH.toolThumb(t) }; }), "task") + "</div>" +
-        '<div class="cb-act"><a class="cb-tool" href="#/"><span></span>' + icon("arrowRight", "sm") + "</a></div>" +
         AH.dropzoneHTML(mode);
       drawTask();
     }
@@ -223,6 +227,27 @@
       watcher = new IntersectionObserver((list) => { document.body.classList.toggle("strip-in-view", list[list.length - 1].isIntersecting); document.body.classList.add("strip-watched"); },
         { rootMargin: -px(".hdr") + "px 0px " + -px("#bnav") + "px 0px", threshold: 0.5 });
       watcher.observe(body.querySelector(".cb-drop"));
+    }
+
+    // One slow before to after sweep when the page opens. It never runs under reduced motion,
+    // and the first pointer, touch, wheel or key press hands the photo straight back to the visitor.
+    function sweep() {
+      swept = true;
+      sweepPending = false;
+      const DUR = 2800, from = 100, to = 50;
+      let t0 = 0, raf = 0, done = false;
+      const halt = () => { done = true; cancelAnimationFrame(raf); };
+      sweepHalt = halt;
+      ["pointerdown", "pointermove", "touchstart", "wheel", "keydown"].forEach((ev) => hero.addEventListener(ev, halt, { passive: true, once: true }));
+      const step = (t) => {
+        if (done || !hero.isConnected || !cmp) return;
+        if (!t0) t0 = t;
+        const k = Math.min(1, (t - t0) / DUR);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        cmp.set(from + (to - from) * e);
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
     }
 
     // ---------- all 83 tools ----------
@@ -326,6 +351,7 @@
     document.addEventListener("dragleave", (e) => { if (blocked(e) || !hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) showDrop(false); }, sig);
     document.addEventListener("drop", (e) => { if (blocked(e) || !hasFiles(e)) return; e.preventDefault(); depth = 0; showDrop(false); dropped(e.dataTransfer.files); }, sig);
     setMode(mode);
+    if (sweepPending) { if (cmp) sweep(); else { swept = true; sweepPending = false; } }
 
     // with a mouse, the line between before and after follows the pointer across the photo
     let goal = 50, at = 50, raf = 0;
@@ -346,7 +372,7 @@
 
     AH.hydrateLazy(below);
     AH.bindFeed(below);
-    leaveHome = () => { leaveHome = null; ac.abort(); watcher.disconnect(); const v = frame.querySelector("video"); if (v) v.pause(); };
+    leaveHome = () => { leaveHome = null; ac.abort(); watcher.disconnect(); if (sweepHalt) sweepHalt(); const v = frame.querySelector("video"); if (v) v.pause(); };
   };
 
   function belowHTML() {

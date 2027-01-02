@@ -598,7 +598,7 @@
 
   // ---------------------------------------------------------------- NOTES
   V.notes = function (root) {
-    const few = AH.tool("clip-five-shot-sunlit-architecture-montage"), dusk = AH.tool("model-twilight-purple");
+    const few = AH.tool("clip-five-shot-sunlit-architecture-montage"), dusk = AH.heroPair(AH.tool("preset-melt-blue-hour"));
     const ext = (n, u) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer" aria-label="' + n + ' (opens in a new tab)">' + n + "</a>";
     const trade = (h, chose, skipped) => '<div class="ncard"><h3>' + h + '</h3><dl class="tr"><dt>Chose</dt><dd>' + chose + "</dd><dt>Skipped</dt><dd>" + skipped + "</dd></dl></div>";
     const why = (h, t) => '<div class="ncard"><h3>' + h + "</h3><p>" + t + "</p></div>";

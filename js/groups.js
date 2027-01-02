@@ -8,7 +8,7 @@
   AH.GROUPS = [
     { id: "hdr", label: "HDR", mode: "photo", tools: m("iris pure folio pulse melt true luxe editorial brut aura") },
     { id: "brighten", label: "Brighten", mode: "photo", tools: m("kasl luma classic lisa fuse") },
-    { id: "twilight", label: "Twilight", mode: "photo", tools: m("twilight-purple twilight-pink twilight-golden").concat(p("pink-silk melt-blue-hour midnight-in-aspen")) },
+    { id: "twilight", label: "Twilight", mode: "photo", tools: p("melt-blue-hour").concat(m("twilight-purple twilight-pink twilight-golden"), p("pink-silk midnight-in-aspen")) },
     { id: "golden", label: "Golden hour", mode: "photo", tools: m("ember").concat(p("flash-fire golden-edge nantucket nantucket-summer-hosting melt-golden-hour")) },
     { id: "remove", label: "Object removal", mode: "photo", tools: m("autoremove de-clutter") },
     { id: "grass", label: "Grass", mode: "photo", tools: m("grass") },
@@ -60,7 +60,7 @@
     return posts.length ? communityPair(posts[0]) : { before: "", after: tool.after || tool.poster, alt: tool.title };
   };
   // Full-screen pictures: these two tools ship 512px examples, so Home shows a larger community pair.
-  const LARGE = { "preset-melt-descent": "p03-010", "preset-skyfall": "p01-013" };
+  const LARGE = { "preset-melt-descent": "p03-010", "preset-skyfall": "p01-013", "preset-melt-blue-hour": "p07-000" };
   AH.heroPair = function (tool) {
     const post = LARGE[tool.id] && AH.feedItem(LARGE[tool.id]);
     return post ? communityPair(post) : AH.pairOf(tool);

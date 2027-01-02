@@ -308,10 +308,10 @@
       return '<div class="cmp-solo" data-solo><img class="cmp-img" src="' + esc(src) + '" alt="' + esc(o.alt || "Result") + '" loading="' + (o.eager ? "eager" : "lazy") + '">' +
         (o.tags === false ? "" : '<span class="cmp-tag right">Result</span>') + "</div>";
     }
-    const pos = o.pos == null ? 50 : o.pos;
+    const pos = o.pos == null ? 50 : o.pos, pr = o.eager ? ' fetchpriority="high"' : "";
     return '<div class="cmp" data-cmp style="--pos:' + pos + '%" role="slider" tabindex="0" aria-label="Before and after comparison" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pos + '">' +
-      '<img class="cmp-img cmp-after" src="' + esc(o.after) + '" alt="' + esc(o.alt || "After") + '" loading="' + (o.eager ? "eager" : "lazy") + '">' +
-      '<img class="cmp-img cmp-before" src="' + esc(o.before) + '" alt="' + esc(o.beforeAlt || "Original") + '" loading="' + (o.eager ? "eager" : "lazy") + '">' +
+      '<img class="cmp-img cmp-after" src="' + esc(o.after) + '" alt="' + esc(o.alt || "After") + '" loading="' + (o.eager ? "eager" : "lazy") + '"' + pr + '>' +
+      '<img class="cmp-img cmp-before" src="' + esc(o.before) + '" alt="' + esc(o.beforeAlt || "Original") + '" loading="' + (o.eager ? "eager" : "lazy") + '"' + pr + '>' +
       (o.tags === false ? "" : '<span class="cmp-tag left">Before</span><span class="cmp-tag right">After</span>') +
       '<div class="cmp-handle"><span class="cmp-knob">' + AH.icon("compare", "sm") + "</span></div></div>";
   };
