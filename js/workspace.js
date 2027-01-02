@@ -69,6 +69,14 @@
       : { slots: isTemplate ? [] : AH.slotsFor(tool, post), files: [], look: post || !looks.length ? -1 : 0, file: "", ver: 0, pic: null, done: null, pending: false };
     Object.assign(s, { rendering: false, error: "", short: false, msg: "" });
     sessions[key] = s;
+    // Photo tools also take a 3-exposure EV bracket: Dark -2 EV, Middle 0 EV, Bright +2 EV.
+    const evTool = !isVideo && !isTemplate;
+    if (evTool) {
+      if (!s.ev) s.ev = { on: false, frames: { dark: null, mid: null, bright: null }, result: null, busy: false, err: "", sample: false };
+      if (q.bracket === "1") s.ev.on = true;
+      else if (q.bracket === "0") s.ev.on = false;
+    }
+    const ev = evTool ? s.ev : null;
 
     const slots = s.slots, need = isTemplate ? tool.inputCount || base.inputs.length || 12 : slots.length;
     const kinds = Array.from(new Set(slots.map((x) => x.kind)));
@@ -102,8 +110,10 @@
       '<div class="tc-links"><a href="#/feed?tool=' + encodeURIComponent(tool.id) + '&time=all">View examples (' + related.length + ")</a>" +
       '<button type="button" data-save-tool="' + esc(tool.id) + '" data-save-off="Save ' + esc(tool.title) + ' to My Library" aria-pressed="' + saved + '"><span data-save-label>' + (saved ? "Saved" : "Save") + "</span></button>" +
       (group.tools.length > 1 ? '<button type="button" id="changeTool" aria-haspopup="dialog">Change</button>' : "") + "</div></div>" +
-      '<div class="rail-mid"><h2 class="slots-title">' + (isTemplate ? need + " photos from one listing" : need > 1 ? plural(need, noun) + ", in this order" : "Your " + noun) + "</h2>" +
+      '<div class="rail-mid"><h2 class="slots-title" id="slotsTitle">' + (isTemplate ? need + " photos from one listing" : need > 1 ? plural(need, noun) + ", in this order" : "Your " + noun) + "</h2>" +
+      (evTool ? '<div class="evtabs" role="group" aria-label="How many exposures"><button type="button" data-evmode="single">1 photo</button><button type="button" data-evmode="bracket">3-exposure bracket</button></div>' : "") +
       '<div class="slots" id="slots"></div>' +
+      (evTool ? '<div class="evb" id="evb" hidden></div>' : "") +
       (looks.length ? '<div class="looks" role="group" aria-label="Look">' + looks.map((v, i) => '<button class="chip chip-btn" type="button" data-look="' + i + '">' + esc(lookName(i)) + "</button>").join("") + "</div>" : "") +
       '<details class="guide"' + (need === 1 && matchMedia("(min-width: 761px)").matches ? " open" : "") + '><summary>Photo guide</summary><p>' + esc(tool.summary || "") + "</p>" + (guide.length ? "<ul>" + guide.join("") + "</ul>" : "") + "</details></div>" +
       '<div class="rail-foot"><div class="wbar" id="makeBar"><button class="btn white big" type="button" data-primary></button><button class="btn big" type="button" data-second></button></div><p class="note" id="note" role="status"></p></div>' +
@@ -120,6 +130,7 @@
       '<div class="mw-strip">' + related.slice(0, 10).map(AH.miniCardHTML).join("") + "</div></section>" : "");
 
     const ws = $id("ws"), rail = $id("rail"), stage = $id("stage"), hold = $id("stageHold"), slotsEl = $id("slots"), toolbar = $id("toolbar"), panel = $id("panel");
+    const evbEl = $id("evb"), titleEl = $id("slotsTitle"), singleTitle = titleEl ? titleEl.textContent : "";
     const go = rail.querySelector("[data-primary]"), alt = rail.querySelector("[data-second]"), noteEl = $id("note");
     let compare = null, player = null, drawer = null;
 
@@ -154,6 +165,7 @@
     function drawStage(opts) {
       if (player) player.pause();
       compare = player = null;
+      if (ev && ev.on) return drawBracketStage();
       if (isVideo) {
         const m = videoNow();
         if (s.done === "mine" && !s.pending) s.shown = m;
@@ -170,6 +182,47 @@
       const fit = () => setRatio(img.naturalWidth, img.naturalHeight);
       if (img.complete) fit(); else img.addEventListener("load", fit);
       compare = AH.initCompare(hold, { animate: !!(opts && opts.sweep) });
+    }
+
+    // ---------- 3-exposure EV bracket ----------
+    const EV_SLOTS = [["dark", "Dark", "-2 EV", "highlights held", "moon"], ["mid", "Middle", "0 EV", "true midtones", "image"], ["bright", "Bright", "+2 EV", "shadows lifted", "sparkle"]];
+    function evHTML() {
+      const f = ev.frames;
+      return '<div class="evgrid">' + EV_SLOTS.map(([k, name, e, note, ic]) => {
+        const fr = f[k], lab = name + " " + e;
+        return '<div class="evslot' + (fr ? " user" : "") + '" data-evslot="' + k + '">' +
+          '<button class="evslot-main" type="button" data-ev="add" data-evkey="' + k + '" aria-label="' + (fr ? "Replace " : "Add ") + lab + ' exposure">' +
+          '<span class="evthumb">' + (fr ? '<img src="' + esc(fr.url) + '" alt="">' : '<span class="evph">' + icon(ic, "sm") + "</span>") + "</span>" +
+          '<span class="evinfo"><b>' + name + " " + e + "</b><span>" + note + "</span><span>" + esc(fr ? fr.name : "Drop or click to upload") + "</span></span></button>" +
+          (fr ? '<button class="slot-ic" type="button" data-ev="clear" data-evkey="' + k + '" aria-label="Remove ' + lab + ' exposure">' + icon("close", "sm") + "</button>" : "") + "</div>";
+      }).join("") + "</div>" +
+        '<div class="evrow"><button class="btn sm" type="button" data-ev="sample">Try sample bracket</button><span class="lb-tag">Demo sample</span></div>' +
+        (ev.sample ? '<p class="evnote">Demo sample: one bundled photo, toned to -2 EV and +2 EV in your browser.</p>' : '<p class="evnote">JPG, PNG or WebP. Three shots of the same view: Dark -2 EV, Middle 0 EV, Bright +2 EV.</p>');
+    }
+    function drawBracketStage() {
+      const mid = ev.frames.mid, res = ev.result;
+      if (res && mid) {
+        hold.innerHTML = AH.compareHTML({ before: mid.url, after: res.url, alt: "Merged 3-exposure HDR photo", beforeAlt: "Middle 0 EV exposure", eager: true, tags: true, pos: 50 });
+        const img = hold.querySelector(".cmp-after");
+        const fit = () => setRatio(img.naturalWidth, img.naturalHeight);
+        if (img.complete) fit(); else img.addEventListener("load", fit);
+        compare = AH.initCompare(hold, {});
+        return;
+      }
+      const any = mid || ev.frames.dark || ev.frames.bright;
+      if (any) {
+        hold.innerHTML = AH.compareHTML({ before: "", after: any.url, alt: "Exposure preview", eager: true, tags: false });
+        const img = hold.querySelector(".cmp-solo img, .cmp-after");
+        const fit = () => setRatio(img.naturalWidth, img.naturalHeight);
+        if (img.complete) fit(); else img.addEventListener("load", fit);
+        return;
+      }
+      const p = pair(), two = p.before && p.before !== p.after;
+      hold.innerHTML = AH.compareHTML({ before: two ? p.before : null, after: p.after, alt: p.alt || tool.title, eager: true, tags: !!two, pos: two ? 50 : null });
+      const img = hold.querySelector(".cmp-after, .cmp-solo img");
+      const fit = () => setRatio(img.naturalWidth, img.naturalHeight);
+      if (img.complete) fit(); else img.addEventListener("load", fit);
+      compare = AH.initCompare(hold, {});
     }
 
     // ---------- buttons and words ----------
@@ -207,6 +260,7 @@
       btn.onclick = c && c.run ? () => c.run() : null;
     }
     function drawBars() {
+      if (ev && ev.on) return drawBracketBars();
       const [a, b] = choices(), p = phase(), result = p === "result";
       const held = document.activeElement === go || document.activeElement === alt;
       set(go, a); set(alt, b);
@@ -235,7 +289,106 @@
       }
       rail.querySelectorAll("[data-look]").forEach((b) => { const on = Number(b.dataset.look) === s.look; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
     }
+    function drawBracketBars() {
+      const f = ev.frames, have = !!(f.dark && f.mid && f.bright), result = !!ev.result;
+      const held = document.activeElement === go || document.activeElement === alt;
+      let a, b = null;
+      if (ev.busy) a = { label: "Merging" };
+      else if (result) { a = null; b = { label: "Start over", run: () => resetBracket() }; }
+      else if (have) a = { label: "Merge 3 exposures", run: () => mergeBracket() };
+      else { a = { label: "Merge 3 exposures" }; b = { label: "Try sample bracket", run: () => sampleBracket() }; }
+      set(go, a); set(alt, b);
+      noteEl.textContent = ev.err || (result ? "Blended on this device in " + ev.result.ms + " ms. Nothing was uploaded." : have ? "All three exposures are in. Merge blends highlights, midtones and shadows." : "Add a dark, middle and bright shot of the same view, or try the sample bracket. Files stay in this browser.");
+      noteEl.classList.toggle("bad", !!ev.err);
+      $id("badge").textContent = result ? "3-exposure HDR merge, demo preview" : have ? "3 exposures ready" : "3-exposure EV bracket";
+      ws.classList.toggle("has-result", result);
+      toolbar.hidden = !result;
+      if (result) {
+        const had = document.activeElement && document.activeElement.dataset.toolAct;
+        toolbar.innerHTML = '<button class="btn white" type="button" data-tool-act="download" aria-label="Download JPEG" title="Download JPEG">' + icon("down") + '<span class="long">Download JPEG</span><span class="short">Download</span></button>';
+        if (had) { const el = toolbar.querySelector('[data-tool-act="' + had + '"]'); if (el) el.focus({ preventScroll: true }); }
+        else if (held && !go.offsetWidth) toolbar.querySelector("button").focus({ preventScroll: true });
+      }
+      rail.querySelectorAll("[data-evmode]").forEach((x) => { const on = (x.dataset.evmode === "bracket") === !!ev.on; x.classList.toggle("active", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    }
     function draw() { drawSlots(); drawBars(); drawPanel(); }
+
+    // ---------- bracket actions ----------
+    function evRevoke(url) { if (url && url.indexOf("blob:") === 0) URL.revokeObjectURL(url); }
+    function evClearResult() { if (ev.result) { evRevoke(ev.result.url); ev.result = null; } }
+    function setEvMode(on) {
+      if (!ev || ev.on === on) return;
+      ev.on = on;
+      ev.err = "";
+      setAddress(on ? { bracket: "1" } : {});
+      drawStage(); draw();
+    }
+    async function evPlace(files, key) {
+      if (!ev || ev.busy || !files.length) return;
+      const order = ["dark", "mid", "bright"];
+      const targets = key ? [key] : files.length === 3 ? order : [order.find((k) => !ev.frames[k]) || "mid"];
+      let added = 0;
+      for (let i = 0; i < files.length && i < targets.length; i++) {
+        const k = targets[i];
+        try {
+          const read = await AH.readPhoto(files[i]);
+          if (!here()) { evRevoke(read.url); return; }
+          if (ev.frames[k]) evRevoke(ev.frames[k].url);
+          ev.frames[k] = { url: read.url, name: read.name };
+          ev.sample = false; ev.err = ""; evClearResult();
+          added++;
+        } catch (e) { AH.toast(e.message, "info"); ev.err = ""; }
+      }
+      if (added) { drawStage(); draw(); }
+      else drawBars();
+    }
+    async function sampleBracket() {
+      if (!ev || ev.busy) return;
+      ev.busy = true; ev.err = ""; drawBars();
+      try {
+        const frames = await AH.EV.sampleFrames();
+        if (!here()) { Object.values(frames).forEach((x) => evRevoke(x.url)); ev.busy = false; return; }
+        ["dark", "mid", "bright"].forEach((k) => { if (ev.frames[k]) evRevoke(ev.frames[k].url); ev.frames[k] = frames[k]; });
+        evClearResult(); ev.sample = true; ev.busy = false;
+        drawStage(); draw();
+        AH.toast("Demo sample loaded: Dark -2 EV, Middle 0 EV, Bright +2 EV", "check");
+      } catch (e) { ev.busy = false; ev.err = "The sample bracket could not load. Try again."; drawBars(); }
+    }
+    async function mergeBracket() {
+      if (!ev || ev.busy) return;
+      const f = ev.frames;
+      if (!f.dark || !f.mid || !f.bright) return;
+      ev.busy = true; ev.err = ""; drawBars();
+      const cover = document.createElement("div");
+      cover.className = "stage-render"; cover.setAttribute("role", "status");
+      cover.innerHTML = "<b>Merging 3 exposures</b>";
+      hold.appendChild(cover);
+      let out = null;
+      try { out = await AH.EV.merge(f.dark.url, f.mid.url, f.bright.url, AH.EV.MERGE_SIDE); }
+      catch (e) { ev.err = "The merge could not finish. Try again."; }
+      cover.remove();
+      ev.busy = false;
+      if (!here()) { if (out) evRevoke(out.url); return; }
+      if (out) { evClearResult(); ev.result = out; }
+      drawStage(); draw();
+      if (out) {
+        const tb = toolbar.querySelector("button");
+        if (tb && (document.activeElement === document.body || ws.contains(document.activeElement))) tb.focus({ preventScroll: true });
+        AH.toast("3 exposures merged. Compare against the middle exposure.", "check");
+      }
+    }
+    function resetBracket() {
+      if (!ev) return;
+      ["dark", "mid", "bright"].forEach((k) => { if (ev.frames[k]) evRevoke(ev.frames[k].url); ev.frames[k] = null; });
+      evClearResult(); ev.sample = false; ev.err = ""; ev.busy = false;
+      drawStage(); draw();
+      go.focus();
+    }
+    function downloadBracket() {
+      if (!ev || !ev.result) return;
+      AH.saveAs(ev.result.url, "autohdr-3-exposure-merge.jpg");
+      AH.toast("Saved autohdr-3-exposure-merge.jpg", "check");
+    }
 
     // ---------- slots ----------
     function markHot(i) { slotsEl.querySelectorAll(".slot").forEach((el) => el.classList.toggle("hot", Number(el.dataset.i) === i)); }
@@ -258,6 +411,14 @@
         '<div class="tiles">' + tiles.join("") + (more > 0 ? '<span class="tile rest">+' + more + "</span>" : "") + "</div></div>";
     }
     function drawSlots() {
+      if (ev) rail.querySelectorAll("[data-evmode]").forEach((x) => { const on = (x.dataset.evmode === "bracket") === !!ev.on; x.classList.toggle("active", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+      if (ev && ev.on) {
+        if (titleEl) titleEl.textContent = "3 exposures, one merge";
+        slotsEl.hidden = true; slotsEl.innerHTML = "";
+        evbEl.hidden = false; evbEl.innerHTML = evHTML();
+        return;
+      }
+      if (ev) { slotsEl.hidden = false; evbEl.hidden = true; evbEl.innerHTML = ""; if (titleEl) titleEl.textContent = singleTitle; }
       slotsEl.innerHTML = isTemplate ? shootHTML() : slots.map(slotHTML).join("");
       if (slots.length > 1 && player) markHot(player.getActive());
     }
@@ -309,6 +470,7 @@
     }
     // A library file on the canvas, at its newest version unless one is asked for.
     async function openFile(id, n) {
+      if (ev && ev.on) ev.on = false;
       const f = lib.file(id);
       if (!f) { s.msg = "That file is no longer in your library."; return draw(); }
       if (f.kind === "video") return openVideo(f);
@@ -464,6 +626,7 @@
 
     // ---------- what to do with a result ----------
     async function download() {
+      if (ev && ev.on) return downloadBracket();
       const f = file(), v = version();
       const st = AH.settings.get();
       const l = f.listingId ? lib.listing(f.listingId) : null;
@@ -591,11 +754,25 @@
       if (act === "up") { const t = slots[i - 1].user; slots[i - 1].user = slots[i].user; slots[i].user = t; changed(); const el = slotsEl.querySelector('[data-i="' + (i - 1) + '"] .slot-main'); return el && el.focus(); }
       if (act === "seek" && player) { player.pause(); player.seekToInput(i); stage.scrollIntoView({ block: "nearest" }); }
     });
+    if (evbEl) evbEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ev]");
+      if (!b || !ev || ev.busy) return;
+      const act = b.dataset.ev, k = b.dataset.evkey;
+      if (act === "add") return AH.pickFiles("image/*", false, (files) => evPlace(files, k));
+      if (act === "clear") {
+        if (ev.frames[k]) { evRevoke(ev.frames[k].url); ev.frames[k] = null; }
+        evClearResult(); ev.err = ""; ev.sample = false;
+        drawStage(); draw();
+        return;
+      }
+      if (act === "sample") return sampleBracket();
+    });
     slotsEl.addEventListener("pointerover", (e) => { const row = e.target.closest(".slot[data-i]"); if (player && row && e.pointerType === "mouse") player.highlight(Number(row.dataset.i)); });
     slotsEl.addEventListener("pointerleave", () => { if (player) player.highlight(null); });
     rail.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
+      if (b.dataset.evmode) return setEvMode(b.dataset.evmode === "bracket");
       if (b.dataset.task) switchTo(AH.GROUPS.find((g) => g.id === b.dataset.task).tools[0]);
       else if (b.dataset.look) pickLook(Number(b.dataset.look));
       else if (b.id === "changeTool") switcher(true);
@@ -619,7 +796,11 @@
       AH.pref(PANEL_KEY, null); drawPanel(); panel.querySelector("select").focus();
     });
     onPanel(panel);
-    AH.dropZone(ws, (files, e) => { const row = e.target.closest(".slot[data-i]"); place(files, row && files.length === 1 && !isTemplate ? Number(row.dataset.i) : null); });
+    AH.dropZone(ws, (files, e) => {
+      if (ev && ev.on) { const slotEl = e.target.closest ? e.target.closest("[data-evslot]") : null; return evPlace(files, slotEl ? slotEl.dataset.evslot : null); }
+      const row = e.target.closest(".slot[data-i]");
+      place(files, row && files.length === 1 && !isTemplate ? Number(row.dataset.i) : null);
+    });
     root.querySelectorAll(".madewith [data-open]").forEach((el) => el.addEventListener("click", () => { location.hash = "#/post/" + encodeURIComponent(el.dataset.open); }));
 
     const hdrTask = $id("hdrTask"), hdrListing = $id("hdrListing");
