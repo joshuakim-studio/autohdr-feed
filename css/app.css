@@ -823,6 +823,9 @@ button.avatar.me { border: 0; cursor: pointer; font-family: inherit; }
   .hdr-nav { display: none; }
   .hdr-upload-txt, .pill.credits .long { display: none; }
   .btn.sm.hdr-upload { min-height: 40px; width: 40px; padding: 0; }
+  body.is-home.strip-watched .hdr-upload { transition: opacity 0.18s ease, visibility 0.18s; }
+  /* The + fades in place: no width or margin change, so nothing else in the header moves. */
+  body.is-home.strip-in-view .hdr-upload:not(:focus-visible) { opacity: 0; visibility: hidden; pointer-events: none; } /* the upload strip is in view */
   .pill.credits { height: 40px; }
   button.avatar.me { width: 40px; height: 40px; }
   .acct-pop { position: fixed; left: 12px; right: 12px; top: calc(var(--hdr-h) + 6px); width: auto; }

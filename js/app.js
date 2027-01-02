@@ -18,7 +18,7 @@
     '<span class="fcredit-links"><a href="https://joshuakim.studio" target="_blank" rel="noopener noreferrer" aria-label="joshuakim.studio (opens in a new tab)">joshuakim.studio</a>' +
     '<span class="fcredit-sep" aria-hidden="true">·</span>' +
     '<a href="https://www.linkedin.com/in/joshuakim-uiux" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)">LinkedIn</a></span></span></span>' +
-    '<span class="flinks"><a href="#/">Create</a><a href="#/library">My Library</a><a href="#/feed">Feed</a><a href="#/leaders">Leaderboard</a><a href="#/notes">Design Notes</a><button type="button" data-open-pricing>Pricing</button><button type="button" data-open-settings>Settings</button></span></footer>';
+    '<span class="flinks"><a href="#/">Create</a><a href="#/feed">Feed</a><a href="#/library">My Library</a><a href="#/leaders">Leaderboard</a><a href="#/notes">Design Notes</a><button type="button" data-open-pricing>Pricing</button><button type="button" data-open-settings>Settings</button></span></footer>';
 
   const plain = (s) => { try { return decodeURIComponent(s || ""); } catch (e) { return ""; } };
 
@@ -202,6 +202,15 @@
     vt.finished.catch(() => {}).then(() => { html.classList.remove("morphing"); if (to) to.style.viewTransitionName = ""; });
   }
   window.addEventListener("hashchange", () => { trackDepth(); go(); });
+  // Tapping the tab that is already open stays on that page and glides back to the top.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-nav]");
+    if (!a || e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const here = !location.hash || location.hash === "#" ? "#/" : location.hash;
+    if (a.getAttribute("href") !== here) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: AH.still() ? "auto" : "smooth" });
+  });
   window.addEventListener("ah:state", updateHeader);
   document.addEventListener("keydown", (e) => {
     if (!modalRoot.innerHTML || document.querySelector("dialog[open]") || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
